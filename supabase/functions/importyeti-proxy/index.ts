@@ -2247,9 +2247,33 @@ Deno.serve(async (req: Request) => {
           months: body?.months, minimumDocuments: body?.minimumDocuments,
           page: body?.page, pageSize: body?.pageSize,
         };
-        const cacheKey = "port-prospects:v1:" + JSON.stringify(params);
+        const requestedPage = Number(params.page ?? 1);
+        const requestedSize = Number(params.pageSize ?? 25);
+        if (!Number.isInteger(requestedPage) || requestedPage < 1 || requestedPage > 4 ||
+            !Number.isInteger(requestedSize) || requestedSize < 1 || requestedSize > 25 ||
+            !Array.isArray(params.ports) || params.ports.length < 1 || params.ports.length > 2) {
+          return jsonResponse({ ok:false, code:"INVALID_PORT_FILTERS" }, 400);
+        }
+        // A stable ranked top-50 window per port is reused for every UI page.
+        // Cache excludes page, preventing inconsistent pagination and repeated IY charges.
+        const cacheKey = "port-prospects:v2:" + JSON.stringify({
+          ports: params.ports, providerPortNames: params.providerPortNames,
+          months: params.months, minimumDocuments: params.minimumDocuments
+        });
+        const pageResponse = (snapshot: any, cached: boolean) => {
+          const { allResults, ...publicFields } = snapshot;
+          const ranked = Array.isArray(allResults) ? allResults : [];
+          return {
+            ...publicFields,
+            results: ranked.slice((requestedPage - 1) * requestedSize, requestedPage * requestedSize),
+            totalWithinFetchedWindow: ranked.length,
+            page: requestedPage,
+            pageSize: requestedSize,
+            cached,
+          };
+        };
         const cached = await cacheRead(cacheKey);
-        if (cached) return jsonResponse({ ...cached, cached:true });
+        if (cached && Array.isArray(cached.allResults)) return jsonResponse(pageResponse(cached, true));
         // The daily quota is enforced before any paid PowerQuery call.
         const { isPlatformAdmin } = await isUserAdmin(supabase, userId);
         if (!isPlatformAdmin) {
@@ -2276,7 +2300,7 @@ Deno.serve(async (req: Request) => {
           metadata: { action:"port_prospects", ports:params.ports, page:params.page },
         });
         await cacheWrite(cacheKey, result, 12*60*60*1000, "powerquery/us-import/companies");
-        return jsonResponse(result);
+        return jsonResponse(pageResponse(result, false));
       } catch (error: any) {
         console.error("[importyeti-proxy] port search failed", {requestId,error:error?.message});
         const code = String(error?.message ?? "PORT_SEARCH_FAILED");
