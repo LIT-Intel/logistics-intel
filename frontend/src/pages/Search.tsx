@@ -1020,12 +1020,9 @@ export default function SearchPage() {
             compact ResultsHeader below the form. The two surfaces never
             render simultaneously — clean state separation. */}
         <SearchHero showHero={!hasSearched} />
-        <details className="group rounded-xl border border-slate-200 bg-white">
-          <summary className="cursor-pointer px-5 py-3 text-sm font-semibold text-slate-800">Port-Based Prospecting · ImportYeti verified entry ports</summary>
-          <div className="border-t border-slate-100 p-3">
-            <PortProspecting />
-          </div>
-        </details>
+        {/* Make the new freight-prospecting capability discoverable without
+            requiring a closed disclosure or a successful provider call. */}
+        <PortProspecting />
 
 
         <div className="relative mx-auto max-w-5xl">
