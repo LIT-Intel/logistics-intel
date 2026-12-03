@@ -4,7 +4,7 @@ import { saveCompanyOrThrow } from "@/lib/saveCompany";
 import { Loader2, Anchor, BookmarkPlus } from "lucide-react";
 type Port = { id: "USLAX" | "USLGB"; label: string; candidates: string[] };
 type Prospect = {
- sourceCompanyKey:string;companyName:string;website:string|null;
+ sourceCompanyKey:string;companyName:string;website:string|null;countryCode:string|null;
  matchedDocuments:number;portActivity:{id:string;matchedDocuments:number}[];
 };
 async function invoke(body: Record<string,unknown>) {
@@ -53,7 +53,7 @@ export default function PortProspecting() {
         name: p.companyName,
         website: p.website,
         domain: p.website ? p.website.replace("https://","").replace("http://","").split("/")[0] : null,
-        country_code: "US",
+        country_code: p.countryCode,
         shipments_12m: null,
         raw_stats: {
           port_prospecting: {
