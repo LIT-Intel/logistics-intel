@@ -59,3 +59,24 @@ Deno.test("rejects unverified provider port values", async () => {
     assert(!called, "paid upstream request should not be made");
   }
 });
+
+Deno.test("port alias lookup rejects hub names and other states", async () => {
+ const request = async (url: string) => ({
+  data: { data: url.includes("Los+Angeles")
+   ? [{entity:"Los Angeles, Ca"},{entity:"Dhl Los Angeles Hub, Ca"},{entity:"Los Angeles, Chile"}]
+   : [{entity:"Long Beach, California"},{entity:"Long Beach, Ny"}] }
+ });
+ const ports = await loadPortOptions(request);
+ assert(ports[0].candidates.join() === "Los Angeles, Ca", "Los Angeles candidates should be exact");
+ assert(ports[1].candidates.join() === "Long Beach, California", "Long Beach candidates should be exact");
+});
+Deno.test("a single port with 24 matched documents does not meet the 25 minimum", async () => {
+ const ports = [{id:"USLAX" as const,label:"Los Angeles",candidates:["Los Angeles, Ca"]}];
+ const response=await searchPortProspects(async () => ({
+   data:{totalCompanies:1,data:[{key:"Company",company_link:"/company/company",doc_count:24,total_shipments:50000}]},
+ }),{
+   ports:["USLAX"],providerPortNames:{USLAX:"Los Angeles, Ca"},
+   months:12,minimumDocuments:25,page:1,pageSize:25,
+ },ports,{providerUpdated:"08/04/2026"});
+ assert(response.results.length===0,"Do not qualify by lifetime total_shipments");
+});
