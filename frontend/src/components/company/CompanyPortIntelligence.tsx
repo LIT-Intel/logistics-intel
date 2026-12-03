@@ -115,7 +115,7 @@ export default function CompanyPortIntelligence({companyKey}:{companyKey:string|
       isError ? <p className="py-6 text-sm text-amber-700">Port records are temporarily unavailable. No counts have been estimated.</p> :
       summaries.length===0 ? <p className="py-6 text-sm text-slate-500">No recorded company-level port lanes are available. This does not mean the company has no imports.</p> : <>
         <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
-          <div className="rounded-lg bg-slate-50 p-3"><div className="text-xs text-slate-500">Recorded documents / lane shipments</div><div className="mt-1 font-mono text-xl font-semibold text-slate-900">{incomplete?"≥":""}{format(total)}</div></div>
+          <div className="rounded-lg bg-slate-50 p-3"><div className="text-xs text-slate-500">Recorded shipments (lane rollup)</div><div className="mt-1 font-mono text-xl font-semibold text-slate-900">{incomplete?"≥":""}{format(total)}</div></div>
           <div className="rounded-lg bg-slate-50 p-3"><div className="text-xs text-slate-500">LA + Long Beach</div><div className="mt-1 font-mono text-xl font-semibold text-slate-900">{incomplete?"≥":""}{format(gatewayTotal)}</div></div>
           <div className="rounded-lg bg-slate-50 p-3"><div className="text-xs text-slate-500">Distinct recorded entry ports</div><div className="mt-1 font-mono text-xl font-semibold text-slate-900">{incomplete?"≥":""}{summaries.length}</div></div>
         </div>
