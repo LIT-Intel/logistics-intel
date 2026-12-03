@@ -22,7 +22,7 @@ export async function loadPortOptions(request: IyRequest) {
     const target = TARGETS[id];
     const url = new URL(API + "/values/entry_ports");
     url.searchParams.set("search", target.search);
-    url.searchParams.set("page_size", "100");
+    url.searchParams.set("page_size", "50");
     const payload = await request(url.toString());
     // Show provider options rather than guess which variations mean the same port.
     const candidates = rows(payload).map(valueOf).filter(name => {
@@ -70,7 +70,8 @@ export async function searchPortProspects(
       throw new Error("INVALID_PROVIDER_PORT_VALUE");
     }
   }
-  const updated = isoDate(requestMeta?.providerUpdated) ?? new Date().toISOString().slice(0,10);
+  const updated = isoDate(requestMeta?.providerUpdated);
+  if (!updated) throw new Error("INVALID_PROVIDER_DATE");
   const end = new Date(updated + "T00:00:00Z");
   if (Number.isNaN(end.getTime())) throw new Error("INVALID_PROVIDER_DATE");
   const start = new Date(end);
