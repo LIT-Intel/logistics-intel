@@ -4,6 +4,7 @@ on:
     paths:
       - "supabase/functions/_shared/port_prospecting.ts"
       - "supabase/functions/_shared/port_prospecting.test.ts"
+      - "supabase/functions/importyeti-proxy/index.ts"
       - "supabase/functions/_shared/port_prospecting.deno.json"
       - ".github/workflows/port-prospecting-ci.yml"
   push:
@@ -12,6 +13,7 @@ on:
     paths:
       - "supabase/functions/_shared/port_prospecting.ts"
       - "supabase/functions/_shared/port_prospecting.test.ts"
+      - "supabase/functions/importyeti-proxy/index.ts"
       - ".github/workflows/port-prospecting-ci.yml"
 permissions:
   contents: read
