@@ -1,3 +1,4 @@
+import { loadPortOptions, searchPortProspects } from "../_shared/port_prospecting.ts";
 import { bolPage, bolPageResponse } from "../_shared/bol_pagination.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.8";
@@ -2187,6 +2188,140 @@ Deno.serve(async (req: Request) => {
           { ok: false, error: err?.message || "database_updated_failed" },
           500,
         );
+      }
+    }
+
+    // Port prospecting uses the authoritative /values/entry_ports IY list.
+    // No guessed port spellings and no domestic/nationwide count fallback.
+    if (resolvedAction === "port_options" || resolvedAction === "port_prospects") {
+      try {
+        const env = buildEnvConfig();
+        if (!env.isValid) return jsonResponse({ ok:false, code:"IY_API_KEY_MISSING" }, 503);
+        if (!(await isProviderEnabled(supabase, PROVIDER_FLAGS.IMPORTYETI_ENABLED))) {
+          return providerDisabledResponse();
+        }
+        const plan = await loadPlanTier(supabase, userId);
+        // Platform admins are allowed to validate a preview even when the
+        // owner's own user subscription is not a regular paid-seat record.
+        const { isPlatformAdmin } = await isUserAdmin(supabase, userId);
+        if (!isPlatformAdmin && !["starter","growth","scale","enterprise"].includes(plan)) {
+          return jsonResponse({ ok:false, code:"PLAN_UPGRADE_REQUIRED", message:"Port prospecting requires a paid plan." }, 403);
+        }
+        const iyGet = async (url: string): Promise<any> => {
+          const response = await fetch(url, {
+            headers: { IYApiKey: env.apiKey, Accept: "application/json" },
+            signal: AbortSignal.timeout(18000),
+          });
+          const json = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(
+            response.status === 403 ? "IY_CREDITS_OR_ACCESS_DENIED" :
+            response.status === 401 ? "IY_AUTH_FAILED" :
+            "IY_UPSTREAM_" + response.status
+          );
+          return json;
+        };
+        const now = Date.now();
+        const cacheRead = async (key: string) => {
+          const { data } = await supabase.from("lit_importyeti_cache")
+            .select("response_data, expires_at").eq("cache_key", key).maybeSingle();
+          return data?.expires_at && new Date(data.expires_at).getTime() > now
+            ? data.response_data : null;
+        };
+        const cacheWrite = async (key: string, result: any, ttlMs: number, endpoint: string) => {
+          const { error } = await supabase.from("lit_importyeti_cache").upsert({
+            cache_key: key, endpoint, params_hash: key,
+            request_params: { action: resolvedAction },
+            response_data: result, status_code: 200,
+            created_at: new Date().toISOString(),
+            expires_at: new Date(now + ttlMs).toISOString(),
+          }, { onConflict:"cache_key" });
+          if (error) console.warn("[port-prospects] cache write", error.message);
+        };
+        let options = await cacheRead("port-prospects:iy-entry-ports:v1");
+        if (!options) {
+          options = await loadPortOptions(iyGet);
+          await cacheWrite("port-prospects:iy-entry-ports:v1", options, 24*60*60*1000, "values/entry_ports");
+        }
+        if (resolvedAction === "port_options") {
+          return jsonResponse({ ok:true, ports: options, source:"importyeti-values-entry_ports" });
+        }
+        const params = {
+          ports: body?.ports, providerPortNames: body?.providerPortNames,
+          months: body?.months, minimumDocuments: body?.minimumDocuments,
+          page: body?.page, pageSize: body?.pageSize,
+        };
+        const requestedPage = Number(params.page ?? 1);
+        const requestedSize = Number(params.pageSize ?? 25);
+        if (!Number.isInteger(requestedPage) || requestedPage < 1 || requestedPage > 4 ||
+            !Number.isInteger(requestedSize) || requestedSize < 1 || requestedSize > 25 ||
+            !Array.isArray(params.ports) || params.ports.length < 1 || params.ports.length > 2 ||
+            params.months !== 12 || params.minimumDocuments !== 25 ||
+            !params.ports.every((p: unknown) => p === "USLAX" || p === "USLGB") ||
+            new Set(params.ports).size !== params.ports.length ||
+            !params.providerPortNames || typeof params.providerPortNames !== "object" ||
+            !params.ports.every((p: string) =>
+              typeof params.providerPortNames[p] === "string" &&
+              options.some((o: any) => o.id === p && o.candidates.includes(params.providerPortNames[p]))
+            )) {
+          return jsonResponse({ ok:false, code:"INVALID_PORT_FILTERS" }, 400);
+        }
+        // A stable ranked top-50 window per port is reused for every UI page.
+        // Cache excludes page, preventing inconsistent pagination and repeated IY charges.
+        const cacheKey = "port-prospects:v2:" + JSON.stringify({
+          ports: params.ports, providerPortNames: params.providerPortNames,
+          months: params.months, minimumDocuments: params.minimumDocuments
+        });
+        const pageResponse = (snapshot: any, cached: boolean) => {
+          const { allResults, ...publicFields } = snapshot;
+          const ranked = Array.isArray(allResults) ? allResults : [];
+          return {
+            ...publicFields,
+            results: ranked.slice((requestedPage - 1) * requestedSize, requestedPage * requestedSize),
+            totalWithinFetchedWindow: ranked.length,
+            page: requestedPage,
+            pageSize: requestedSize,
+            cached,
+          };
+        };
+        const cached = await cacheRead(cacheKey);
+        if (cached && Array.isArray(cached.allResults)) return jsonResponse(pageResponse(cached, true));
+        // database-updated is FREE and returns both a freshness date and
+        // creditsRemaining. Probe this immediately before each paid search,
+        // rather than trusting a possibly stale ledger balance.
+        const updatedPayload = await iyGet("https://data.importyeti.com/v1.0/database-updated");
+        const updatedAt = normalizeString(updatedPayload?.data);
+        if (!updatedAt) return jsonResponse({ ok:false, code:"IY_FRESHNESS_UNAVAILABLE" }, 503);
+        const currentCredits = updatedPayload?.creditsRemaining;
+        const requiredCredits = 100 + params.ports.length * 5;
+        if (typeof currentCredits !== "number" || !Number.isFinite(currentCredits)) {
+          return jsonResponse({ ok:false, code:"IY_BALANCE_UNAVAILABLE", message:"Current ImportYeti balance was not returned." }, 503);
+        }
+        await updateProviderBalance(supabase, PROVIDERS.IMPORTYETI, currentCredits);
+        if (currentCredits < requiredCredits) {
+          return jsonResponse({ ok:false, code:"IY_CREDIT_FLOOR", message:"Search paused to protect the ImportYeti credit reserve." }, 503);
+        }
+        // The daily quota is enforced after the free preflight validates
+        // credit availability, but before any paid PowerQuery request.
+        if (!isPlatformAdmin) {
+          const quota = await checkAndIncrementPulseQuota(supabase, userId, plan);
+          if (!quota.ok) return jsonResponse({ ok:false, code:"DAILY_LIMIT_REACHED" }, 429);
+        }
+        const result = await searchPortProspects(iyGet, params, options, { providerUpdated: updatedAt });
+        await recordProviderUsage(supabase, {
+          provider: PROVIDERS.IMPORTYETI, operation: PROVIDER_OPERATIONS.COMPANY_SEARCH,
+          status:"success", credits_consumed: result.creditsSpent,
+          cache_hit:false, trigger_type:TRIGGER_TYPES.USER,
+          source:"importyeti-proxy", user_id:userId,
+          organization_id:orgIdForUsage, request_id:requestId,
+          metadata: { action:"port_prospects", ports:params.ports, page:params.page },
+        });
+        await cacheWrite(cacheKey, result, 12*60*60*1000, "powerquery/us-import/companies");
+        return jsonResponse(pageResponse(result, false));
+      } catch (error: any) {
+        console.error("[importyeti-proxy] port search failed", {requestId,error:error?.message});
+        const code = String(error?.message ?? "PORT_SEARCH_FAILED");
+        return jsonResponse({ ok:false, code, message:"Port-based search is temporarily unavailable. No unfiltered results were returned." },
+          code.startsWith("INVALID_") ? 400 : code.includes("CREDITS") ? 503 : 502);
       }
     }
 

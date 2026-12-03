@@ -41,6 +41,7 @@ import { UpgradeModal } from "@/components/billing/UpgradeModal";
 import type { LimitExceeded } from "@/lib/usage";
 import { LimitExceededError } from "@/lib/saveCompany";
 import SearchHero from "@/features/search/SearchHero";
+import PortProspecting from "@/features/search/PortProspecting";
 import SearchTypeahead from "@/features/search/SearchTypeahead";
 import PopularShippers from "@/features/search/PopularShippers";
 
@@ -1019,6 +1020,10 @@ export default function SearchPage() {
             compact ResultsHeader below the form. The two surfaces never
             render simultaneously — clean state separation. */}
         <SearchHero showHero={!hasSearched} />
+        {/* Make the new freight-prospecting capability discoverable without
+            requiring a closed disclosure or a successful provider call. */}
+        <PortProspecting />
+
 
         <div className="relative mx-auto max-w-5xl">
           <form

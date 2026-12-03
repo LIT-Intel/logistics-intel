@@ -1,0 +1,33 @@
+name: Port prospecting tests
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/_shared/port_prospecting.ts"
+      - "supabase/functions/_shared/port_prospecting.test.ts"
+      - "supabase/functions/importyeti-proxy/index.ts"
+      - "supabase/functions/_shared/port_prospecting.deno.json"
+      - ".github/workflows/port-prospecting-ci.yml"
+  push:
+    branches:
+      - "feature/port-prospecting-iy-ports"
+    paths:
+      - "supabase/functions/_shared/port_prospecting.ts"
+      - "supabase/functions/_shared/port_prospecting.test.ts"
+      - "supabase/functions/importyeti-proxy/index.ts"
+      - ".github/workflows/port-prospecting-ci.yml"
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type check port prospecting helper
+        run: deno check --config supabase/functions/_shared/port_prospecting.deno.json supabase/functions/_shared/port_prospecting.ts
+      - name: Run port prospecting unit tests
+        run: deno test --config supabase/functions/_shared/port_prospecting.deno.json supabase/functions/_shared/port_prospecting.test.ts
