@@ -2258,6 +2258,7 @@ Deno.serve(async (req: Request) => {
         }
         const updatedPayload = await iyGet("https://data.importyeti.com/v1.0/database-updated");
         const updatedAt = normalizeString(
+          typeof updatedPayload?.data === "string" ? updatedPayload.data :
           updatedPayload?.data?.last_updated ?? updatedPayload?.data?.lastUpdated ??
           updatedPayload?.last_updated ?? updatedPayload?.lastUpdated ??
           updatedPayload?.updated_at
