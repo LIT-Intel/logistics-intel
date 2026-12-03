@@ -79,7 +79,7 @@ export async function searchPortProspects(
   start.setUTCDate(start.getUTCDate()+1);
   // Query a bounded prefix from each port to merge and rank reliably within the window.
   // We deliberately disclose this cap: exact global pagination requires server-side indexing.
-  const fetchSize = Math.min(page * pageSize + 25, 100);
+  const fetchSize = Math.min(page * pageSize, 75);
   const perPort = await Promise.all(ids.map(async id => {
     const url = new URL(API + "/powerquery/us-import/companies");
     url.searchParams.set("entry_port", selected[id]);
@@ -122,7 +122,7 @@ export async function searchPortProspects(
     results: qualified.slice((page-1)*pageSize, page*pageSize),
     page, pageSize,
     totalWithinFetchedWindow: qualified.length,
-    exhaustive: perPort.every(p => Number(p.payload?.data?.totalCompanies ?? 0) <= p.items.length),
+    exhaustive: perPort.every(p => typeof p.payload?.data?.totalCompanies === "number" && p.payload.data.totalCompanies <= p.items.length),
     providerTotalByPort: perPort.map(p => ({ id:p.id, totalCompanies: p.payload?.data?.totalCompanies ?? null, scanned:p.items.length })),
     window: { startDate: start.toISOString().slice(0,10), endDate: updated },
     providerUpdatedAt: requestMeta?.providerUpdated ?? null,
