@@ -4,6 +4,7 @@ on:
     paths:
       - "supabase/functions/_shared/port_prospecting.ts"
       - "supabase/functions/_shared/port_prospecting.test.ts"
+      - "supabase/functions/_shared/port_prospecting.deno.json"
       - ".github/workflows/port-prospecting-ci.yml"
   push:
     branches:
@@ -25,6 +26,6 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type check port prospecting helper
-        run: deno check supabase/functions/_shared/port_prospecting.ts
+        run: deno check --config supabase/functions/_shared/port_prospecting.deno.json supabase/functions/_shared/port_prospecting.ts
       - name: Run port prospecting unit tests
-        run: deno test supabase/functions/_shared/port_prospecting.test.ts
+        run: deno test --config supabase/functions/_shared/port_prospecting.deno.json supabase/functions/_shared/port_prospecting.test.ts
