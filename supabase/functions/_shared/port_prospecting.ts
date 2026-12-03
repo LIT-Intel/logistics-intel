@@ -14,7 +14,7 @@ function rows(body: any): any[] {
   return Array.isArray(d?.data) ? d.data : Array.isArray(d) ? d : Array.isArray(body?.data?.values) ? body.data.values : [];
 }
 function valueOf(row: any): string {
-  return typeof row === "string" ? row : String(row?.key ?? row?.value ?? row?.name ?? "");
+  return typeof row === "string" ? row : String(row?.entity ?? row?.key ?? row?.value ?? row?.name ?? "");
 }
 export async function loadPortOptions(request: IyRequest) {
   const result = [];
@@ -54,7 +54,7 @@ export async function searchPortProspects(
   const pageSize = Number(body?.pageSize ?? 25);
   if (!Array.isArray(ids) || !ids.length || ids.length > 2 ||
       ids.some(id => !(id in TARGETS)) || new Set(ids).size !== ids.length ||
-      !Number.isInteger(page) || page < 1 || page > 5 ||
+      !Number.isInteger(page) || page < 1 || page > 4 ||
       !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 25 ||
       body?.months !== 12 || body?.minimumDocuments !== 25) {
     throw new Error("INVALID_PORT_FILTERS");
@@ -72,7 +72,7 @@ export async function searchPortProspects(
   start.setUTCDate(start.getUTCDate()+1);
   // Query a bounded prefix from each port to merge and rank reliably within the window.
   // We deliberately disclose this cap: exact global pagination requires server-side indexing.
-  const fetchSize = Math.min(page * pageSize + 100, 225);
+  const fetchSize = Math.min(page * pageSize + 50, 150);
   const perPort = await Promise.all(ids.map(async id => {
     const url = new URL(API + "/powerquery/us-import/companies");
     url.searchParams.set("entry_port", selected[id]);
