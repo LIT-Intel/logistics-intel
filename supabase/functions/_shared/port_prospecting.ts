@@ -26,7 +26,7 @@ export async function loadPortOptions(request: IyRequest) {
     const payload = await request(url.toString());
     // Show provider options rather than guess which variations mean the same port.
     const candidates = rows(payload).map(valueOf).filter(name => {
-      const normalized = name.toLowerCase().replace(/[.,]/g, " ").replace(/\\s+/g, " ").trim();
+      const normalized = name.toLowerCase().replace(/[.,]/g, " ").replace(/\s+/g, " ").trim();
       const city = id === "USLAX" ? "los angeles" : "long beach";
       // Exact city + California only. A provider result for an inland,
       // foreign, or ambiguously named port must never appear as this port.
@@ -38,9 +38,9 @@ export async function loadPortOptions(request: IyRequest) {
 }
 function isoDate(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
-  const match = raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (match) return match[0];
-  const m = raw.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})/);
+  const m = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   return m ? `${m[3]}-${m[1].padStart(2,"0")}-${m[2].padStart(2,"0")}` : null;
 }
 const mmddyyyy = (d: Date) => `${String(d.getUTCMonth()+1).padStart(2,"0")}/${String(d.getUTCDate()).padStart(2,"0")}/${d.getUTCFullYear()}`;
