@@ -3,6 +3,14 @@ import { supabase } from "@/lib/supabase";
 import { saveCompanyOrThrow } from "@/lib/saveCompany";
 import { Loader2, Anchor, BookmarkPlus } from "lucide-react";
 type Port = { id: "USLAX" | "USLGB"; label: string; candidates: string[] };
+const CANONICAL_PORTS: Port[] = [
+ { id: "USLAX", label: "Port of Los Angeles", candidates: [] },
+ { id: "USLGB", label: "Port of Long Beach", candidates: [] },
+];
+const PORT_DETAILS: Record<Port["id"], { location: string; providerExample: string }> = {
+ USLAX: { location: "Los Angeles, California, USA", providerExample: "Los Angeles, Ca" },
+ USLGB: { location: "Long Beach, California, USA", providerExample: "Long Beach, Ca" },
+};
 type Prospect = {
  sourceCompanyKey:string;companyName:string;website:string|null;countryCode:string|null;
  matchedDocuments:number;portActivity:{id:string;matchedDocuments:number}[];
@@ -14,7 +22,8 @@ async function invoke(body: Record<string,unknown>) {
  return data;
 }
 export default function PortProspecting() {
- const [ports,setPorts]=useState<Port[]>([]);
+ const [ports,setPorts]=useState<Port[]>(CANONICAL_PORTS);
+ const [providerStatus,setProviderStatus]=useState<"checking"|"verified"|"unavailable">("checking");
  const [selected,setSelected]=useState<Record<string,string>>({});
  const [active,setActive]=useState<string[]>(["USLAX","USLGB"]);
  const [loading,setLoading]=useState(false);
@@ -25,10 +34,10 @@ export default function PortProspecting() {
  const [saved,setSaved]=useState<Record<string,boolean>>({});
  useEffect(()=>{let alive=true; invoke({action:"port_options"}).then(data=>{
    if(!alive)return;
-   setPorts(data.ports);setSelected(Object.fromEntries(
+   setPorts(data.ports);setProviderStatus("verified");setSelected(Object.fromEntries(
      (data.ports as Port[]).filter(p=>p.candidates.length>0).map(p=>[p.id,p.candidates.find(c=>c.toLowerCase()=== (p.id==="USLAX"?"los angeles, ca":"long beach, ca")) ?? (p.candidates.length===1?p.candidates[0]:"")]).filter((x)=>Boolean(x[1]))
    ));
- }).catch(e=>{if(alive)setError(e.message)});return()=>{alive=false}},[]);
+ }).catch(e=>{if(alive){setProviderStatus("unavailable");setError("Live ImportYeti port validation is unavailable. Port definitions are still shown below; search remains disabled. "+e.message)}});return()=>{alive=false}},[]);
  const run=async(nextPage=1)=>{
   setLoading(true);setError("");
   try{
@@ -39,7 +48,7 @@ export default function PortProspecting() {
   }catch(e:any){setError(e.message);setResults([]);setMeta(null)}
   finally{setLoading(false)}
  };
- const canSearch=active.length>0&&ports.length===2&&active.every(id=>selected[id]&&ports.find(p=>p.id===id)?.candidates.includes(selected[id]));
+ const canSearch=providerStatus==="verified"&&active.length>0&&ports.length===2&&active.every(id=>selected[id]&&ports.find(p=>p.id===id)?.candidates.includes(selected[id]));
  const save=async(p:Prospect)=>{
    setError("");
    try{
@@ -72,21 +81,24 @@ export default function PortProspecting() {
  };
  return <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-5">
   <header className="flex items-center gap-2"><Anchor className="h-5 w-5 text-blue-600"/><div><h2 className="text-lg font-semibold text-slate-900">Port-Based Prospecting</h2><p className="text-xs text-slate-500">Importers arriving at selected U.S. seaports · ImportYeti source data</p></div></header>
+  <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-3 text-xs text-slate-700">These are <strong>two separate ports</strong> in the San Pedro Bay gateway. USLAX and USLGB are canonical port codes, not values to send directly to ImportYeti. The exact IY entry_port names are selected from the provider API when available.</div>
   <div className="grid gap-3 md:grid-cols-2">
    {ports.map(port=><div key={port.id} className="rounded-lg border border-slate-200 p-3">
     <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
      <input type="checkbox" checked={active.includes(port.id)} onChange={e=>setActive(a=>e.target.checked?[...a,port.id]:a.filter(x=>x!==port.id))}/>
      {port.label} <span className="text-xs font-normal text-slate-500">({port.id})</span>
     </label>
-    <label className="block mt-3 text-xs text-slate-500">ImportYeti entry_port value</label>
+    <p className="mt-2 text-xs text-slate-500">{PORT_DETAILS[port.id].location}</p>
+    <p className="mt-1 text-xs text-slate-500">Existing LIT port-lane label: <span className="font-medium text-slate-700">{PORT_DETAILS[port.id].providerExample}</span> (not yet confirmed against live IY API)</p>
+    <label className="block mt-3 text-xs text-slate-500">ImportYeti entry_port search value</label>
     <select aria-label={port.label+" ImportYeti entry port"} value={selected[port.id]??""}
       onChange={e=>setSelected(s=>({...s,[port.id]:e.target.value}))}
       className="mt-1 w-full rounded-md border border-slate-200 p-2 text-sm">
-      <option value="">Select verified provider value</option>
+      <option value="">{providerStatus==="checking"?"Checking provider values...":providerStatus==="unavailable"?"Provider lookup unavailable":"Select verified provider value"}</option>
       {port.candidates.map(c=><option key={c} value={c}>{c}</option>)}
     </select>
     {port.candidates.length>1&&<p className="mt-1 text-xs text-amber-700">Verify the exact port name before searching. These are real provider values.</p>}
-    {!port.candidates.length&&<p className="mt-1 text-xs text-amber-700">No provider value returned for this port.</p>}
+    {!port.candidates.length&&<p className="mt-1 text-xs text-amber-700">{providerStatus==="checking"?"Loading exact API port names...":providerStatus==="unavailable"?"Exact API value not verified; port search is disabled.":"No matching port value was returned by ImportYeti."}</p>}
    </div>)}
   </div>
   <div className="flex flex-wrap gap-3 items-end justify-between">
@@ -112,7 +124,7 @@ export default function PortProspecting() {
   {meta&&<div className="flex gap-3 justify-end text-sm">
    <button type="button" disabled={loading||page<=1} onClick={()=>run(page-1)} className="rounded-md border p-2 disabled:opacity-40">Previous</button>
    <span className="py-2">Page {page}</span>
-   <button type="button" disabled={loading||results.length<25||page>=5} onClick={()=>run(page+1)} className="rounded-md border p-2 disabled:opacity-40">Next</button>
+   <button type="button" disabled={loading||results.length<25||page>=4} onClick={()=>run(page+1)} className="rounded-md border p-2 disabled:opacity-40">Next</button>
   </div>}
  </section>;
 }
