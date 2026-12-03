@@ -2251,7 +2251,15 @@ Deno.serve(async (req: Request) => {
         const requestedSize = Number(params.pageSize ?? 25);
         if (!Number.isInteger(requestedPage) || requestedPage < 1 || requestedPage > 4 ||
             !Number.isInteger(requestedSize) || requestedSize < 1 || requestedSize > 25 ||
-            !Array.isArray(params.ports) || params.ports.length < 1 || params.ports.length > 2) {
+            !Array.isArray(params.ports) || params.ports.length < 1 || params.ports.length > 2 ||
+            params.months !== 12 || params.minimumDocuments !== 25 ||
+            !params.ports.every((p: unknown) => p === "USLAX" || p === "USLGB") ||
+            new Set(params.ports).size !== params.ports.length ||
+            !params.providerPortNames || typeof params.providerPortNames !== "object" ||
+            !params.ports.every((p: string) =>
+              typeof params.providerPortNames[p] === "string" &&
+              options.some((o: any) => o.id === p && o.candidates.includes(params.providerPortNames[p]))
+            )) {
           return jsonResponse({ ok:false, code:"INVALID_PORT_FILTERS" }, 400);
         }
         // A stable ranked top-50 window per port is reused for every UI page.
@@ -2290,6 +2298,17 @@ Deno.serve(async (req: Request) => {
         // Require a trustworthy date. Do not silently turn stale/unknown IY data
         // into a claim about the current rolling 12 months.
         if (!updatedAt) return jsonResponse({ ok:false, code:"IY_FRESHNESS_UNAVAILABLE" }, 503);
+        // Preserve the 100-credit minimum used by iy-powerquery-sync.
+        // A two-port request with 50 rows/port can consume up to ~10 credits.
+        // The free metadata response must report enough balance BEFORE paid calls.
+        const availableCredits = Number(updatedPayload?.creditsRemaining);
+        const estimatedMaxCost = params.ports.length * 5;
+        if (!Number.isFinite(availableCredits)) {
+          return jsonResponse({ ok:false, code:"IY_BALANCE_UNAVAILABLE" }, 503);
+        }
+        if (availableCredits < 100 + estimatedMaxCost) {
+          return jsonResponse({ ok:false, code:"IY_CREDIT_FLOOR", message:"The provider credit balance is below the protected reserve." }, 503);
+        }
         const result = await searchPortProspects(iyGet, params, options, { providerUpdated: updatedAt });
         await recordProviderUsage(supabase, {
           provider: PROVIDERS.IMPORTYETI, operation: PROVIDER_OPERATIONS.COMPANY_SEARCH,
