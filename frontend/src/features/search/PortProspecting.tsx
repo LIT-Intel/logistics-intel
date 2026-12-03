@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { saveCompanyToCommandCenter } from "@/lib/api";
+import { saveCompanyOrThrow } from "@/lib/saveCompany";
 import { Loader2, Anchor, BookmarkPlus } from "lucide-react";
 type Port = { id: "USLAX" | "USLGB"; label: string; candidates: string[] };
 type Prospect = {
@@ -26,7 +26,7 @@ export default function PortProspecting() {
  useEffect(()=>{let alive=true; invoke({action:"port_options"}).then(data=>{
    if(!alive)return;
    setPorts(data.ports);setSelected(Object.fromEntries(
-     (data.ports as Port[]).filter(p=>p.candidates.length===1).map(p=>[p.id,p.candidates[0]])
+     (data.ports as Port[]).filter(p=>p.candidates.length>0).map(p=>[p.id,p.candidates.find(c=>c.toLowerCase()=== (p.id==="USLAX"?"los angeles, ca":"long beach, ca")) ?? (p.candidates.length===1?p.candidates[0]:"")]).filter((x)=>Boolean(x[1]))
    ));
  }).catch(e=>{if(alive)setError(e.message)});return()=>{alive=false}},[]);
  const run=async(nextPage=1)=>{
@@ -43,10 +43,30 @@ export default function PortProspecting() {
  const save=async(p:Prospect)=>{
    setError("");
    try{
-    await saveCompanyToCommandCenter({
-      shipper:{key:p.sourceCompanyKey,title:p.companyName,website:p.website,domain:p.website ? p.website.replace("https://","").replace("http://","").split("/")[0] : undefined,totalShipments:0},
-      profile:null,stage:"prospect",source:"importyeti",
-    } as any);
+    // Port-matched BOL documents are not global 12-month company shipments.
+    // Preserve this distinction when saving the account to Command Center.
+    await saveCompanyOrThrow({
+      source_company_key: p.sourceCompanyKey,
+      stage: "prospect",
+      company_data: {
+        source: "importyeti",
+        name: p.companyName,
+        website: p.website,
+        domain: p.website ? p.website.replace("https://","").replace("http://","").split("/")[0] : null,
+        country_code: "US",
+        shipments_12m: null,
+        raw_stats: {
+          port_prospecting: {
+            count_basis: "provider_documents",
+            matched_documents: p.matchedDocuments,
+            port_activity: p.portActivity,
+            period_start: meta?.window?.startDate ?? null,
+            period_end: meta?.window?.endDate ?? null,
+            source: "importyeti-powerquery",
+          }
+        }
+      }
+    });
     setSaved(s=>({...s,[p.sourceCompanyKey]:true}));
    }catch(e:any){setError("Save failed: "+e.message)}
  };
