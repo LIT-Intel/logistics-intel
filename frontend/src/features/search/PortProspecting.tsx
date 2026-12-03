@@ -44,7 +44,7 @@ export default function PortProspecting() {
    setError("");
    try{
     await saveCompanyToCommandCenter({
-      shipper:{key:p.sourceCompanyKey,title:p.companyName,website:p.website,domain:p.website?.replace(/^https?:\\/\\//,""),totalShipments:0},
+      shipper:{key:p.sourceCompanyKey,title:p.companyName,website:p.website,domain:p.website ? p.website.replace("https://","").replace("http://","").split("/")[0] : undefined,totalShipments:0},
       profile:null,stage:"prospect",source:"importyeti",
     } as any);
     setSaved(s=>({...s,[p.sourceCompanyKey]:true}));
