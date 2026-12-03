@@ -10,7 +10,7 @@ type Prospect = {
 async function invoke(body: Record<string,unknown>) {
  const { data, error } = await supabase.functions.invoke("importyeti-proxy", { body });
  if (error) throw new Error(error.message);
- if (!data?.ok) throw new Error(data?.code ?? data?.message ?? "Port search failed");
+ if (!data?.ok) throw new Error(data?.code === "IY_CREDIT_FLOOR" ? "Port search is paused because the ImportYeti credit reserve is low." : data?.code === "IY_BALANCE_UNAVAILABLE" ? "ImportYeti balance could not be verified; the paid search was not run." : data?.code === "PLAN_UPGRADE_REQUIRED" ? "Port prospecting requires an eligible subscription." : data?.message ?? data?.code ?? "Port search failed");
  return data;
 }
 export default function PortProspecting() {
