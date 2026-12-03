@@ -101,6 +101,7 @@ export async function searchPortProspects(
       const existing = map.get(identity) ?? {
         sourceCompanyKey,
         companyName: String(raw?.key ?? sourceCompanyKey),
+        countryCode: typeof raw?.company_country_code === "string" ? raw.company_country_code : null,
         website: Array.isArray(raw?.company_website) ? raw.company_website[0]?.key ?? null : null,
         matchedDocuments: 0,
         portActivity: [],
