@@ -2285,38 +2285,27 @@ Deno.serve(async (req: Request) => {
         };
         const cached = await cacheRead(cacheKey);
         if (cached && Array.isArray(cached.allResults)) return jsonResponse(pageResponse(cached, true));
-        // Protect the shared IY wallet before any metered PowerQuery call.
-        // database-updated does not guarantee a creditsRemaining field.
-        // The balance gauge is maintained by iy-powerquery-sync and other
-        // provider calls; fail closed when absent, stale, or under reserve.
-        const { data: balanceMeta } = await supabase.from("lit_internal_meta")
-          .select("meta_value, updated_at")
-          .eq("meta_key", "importyeti_credits_remaining").maybeSingle();
-        const recordedBalance = Number(balanceMeta?.meta_value?.credits_remaining);
-        const balanceAgeMs = Date.now() - new Date(balanceMeta?.updated_at ?? 0).getTime();
+        // database-updated is FREE and returns both a freshness date and
+        // creditsRemaining. Probe this immediately before each paid search,
+        // rather than trusting a possibly stale ledger balance.
+        const updatedPayload = await iyGet("https://data.importyeti.com/v1.0/database-updated");
+        const updatedAt = normalizeString(updatedPayload?.data);
+        if (!updatedAt) return jsonResponse({ ok:false, code:"IY_FRESHNESS_UNAVAILABLE" }, 503);
+        const currentCredits = updatedPayload?.creditsRemaining;
         const requiredCredits = 100 + params.ports.length * 5;
-        if (!Number.isFinite(recordedBalance) || !Number.isFinite(balanceAgeMs) ||
-            balanceAgeMs < 0 || balanceAgeMs > 24 * 60 * 60 * 1000) {
-          return jsonResponse({ ok:false, code:"IY_BALANCE_UNAVAILABLE", message:"Verified ImportYeti balance is unavailable or stale." }, 503);
+        if (typeof currentCredits !== "number" || !Number.isFinite(currentCredits)) {
+          return jsonResponse({ ok:false, code:"IY_BALANCE_UNAVAILABLE", message:"Current ImportYeti balance was not returned." }, 503);
         }
-        if (recordedBalance < requiredCredits) {
+        await updateProviderBalance(supabase, PROVIDERS.IMPORTYETI, currentCredits);
+        if (currentCredits < requiredCredits) {
           return jsonResponse({ ok:false, code:"IY_CREDIT_FLOOR", message:"Search paused to protect the ImportYeti credit reserve." }, 503);
         }
-        // The daily quota is enforced before any paid PowerQuery call.
+        // The daily quota is enforced after the free preflight validates
+        // credit availability, but before any paid PowerQuery request.
         if (!isPlatformAdmin) {
           const quota = await checkAndIncrementPulseQuota(supabase, userId, plan);
           if (!quota.ok) return jsonResponse({ ok:false, code:"DAILY_LIMIT_REACHED" }, 429);
         }
-        const updatedPayload = await iyGet("https://data.importyeti.com/v1.0/database-updated");
-        const updatedAt = normalizeString(
-          typeof updatedPayload?.data === "string" ? updatedPayload.data :
-          updatedPayload?.data?.last_updated ?? updatedPayload?.data?.lastUpdated ??
-          updatedPayload?.last_updated ?? updatedPayload?.lastUpdated ??
-          updatedPayload?.updated_at
-        );
-        // Require a trustworthy date. Do not silently turn stale/unknown IY data
-        // into a claim about the current rolling 12 months.
-        if (!updatedAt) return jsonResponse({ ok:false, code:"IY_FRESHNESS_UNAVAILABLE" }, 503);
         const result = await searchPortProspects(iyGet, params, options, { providerUpdated: updatedAt });
         await recordProviderUsage(supabase, {
           provider: PROVIDERS.IMPORTYETI, operation: PROVIDER_OPERATIONS.COMPANY_SEARCH,
