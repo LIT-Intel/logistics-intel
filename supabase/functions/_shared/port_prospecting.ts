@@ -25,7 +25,14 @@ export async function loadPortOptions(request: IyRequest) {
     url.searchParams.set("page_size", "100");
     const payload = await request(url.toString());
     // Show provider options rather than guess which variations mean the same port.
-    const candidates = rows(payload).map(valueOf).filter(Boolean);
+    const candidates = rows(payload).map(valueOf).filter(name => {
+      const normalized = name.toLowerCase().replace(/[.,]/g, " ").replace(/\\s+/g, " ").trim();
+      const city = id === "USLAX" ? "los angeles" : "long beach";
+      // Exact city + California only. A provider result for an inland,
+      // foreign, or ambiguously named port must never appear as this port.
+      return normalized.startsWith(city + " ") &&
+        /\\b(ca|california)\\b/.test(normalized);
+    });
     result.push({ id, label: target.label, candidates: [...new Set(candidates)] });
   }
   return result;
@@ -54,7 +61,7 @@ export async function searchPortProspects(
   const pageSize = Number(body?.pageSize ?? 25);
   if (!Array.isArray(ids) || !ids.length || ids.length > 2 ||
       ids.some(id => !(id in TARGETS)) || new Set(ids).size !== ids.length ||
-      !Number.isInteger(page) || page < 1 || page > 4 ||
+      !Number.isInteger(page) || page < 1 || page > 3 ||
       !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 25 ||
       body?.months !== 12 || body?.minimumDocuments !== 25) {
     throw new Error("INVALID_PORT_FILTERS");
@@ -72,7 +79,7 @@ export async function searchPortProspects(
   start.setUTCDate(start.getUTCDate()+1);
   // Query a bounded prefix from each port to merge and rank reliably within the window.
   // We deliberately disclose this cap: exact global pagination requires server-side indexing.
-  const fetchSize = Math.min(page * pageSize + 50, 150);
+  const fetchSize = Math.min(page * pageSize + 25, 100);
   const perPort = await Promise.all(ids.map(async id => {
     const url = new URL(API + "/powerquery/us-import/companies");
     url.searchParams.set("entry_port", selected[id]);
