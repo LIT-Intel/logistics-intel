@@ -2201,7 +2201,10 @@ Deno.serve(async (req: Request) => {
           return providerDisabledResponse();
         }
         const plan = await loadPlanTier(supabase, userId);
-        if (!["starter","growth","scale","enterprise"].includes(plan)) {
+        // Platform admins are allowed to validate a preview even when the
+        // owner's own user subscription is not a regular paid-seat record.
+        const { isPlatformAdmin } = await isUserAdmin(supabase, userId);
+        if (!isPlatformAdmin && !["starter","growth","scale","enterprise"].includes(plan)) {
           return jsonResponse({ ok:false, code:"PLAN_UPGRADE_REQUIRED", message:"Port prospecting requires a paid plan." }, 403);
         }
         const iyGet = async (url: string): Promise<any> => {
@@ -2300,7 +2303,6 @@ Deno.serve(async (req: Request) => {
           return jsonResponse({ ok:false, code:"IY_CREDIT_FLOOR", message:"Search paused to protect the ImportYeti credit reserve." }, 503);
         }
         // The daily quota is enforced before any paid PowerQuery call.
-        const { isPlatformAdmin } = await isUserAdmin(supabase, userId);
         if (!isPlatformAdmin) {
           const quota = await checkAndIncrementPulseQuota(supabase, userId, plan);
           if (!quota.ok) return jsonResponse({ ok:false, code:"DAILY_LIMIT_REACHED" }, 429);
