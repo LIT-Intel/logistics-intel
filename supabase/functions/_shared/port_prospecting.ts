@@ -30,8 +30,7 @@ export async function loadPortOptions(request: IyRequest) {
       const city = id === "USLAX" ? "los angeles" : "long beach";
       // Exact city + California only. A provider result for an inland,
       // foreign, or ambiguously named port must never appear as this port.
-      return normalized.startsWith(city + " ") &&
-        /\\b(ca|california)\\b/.test(normalized);
+      return normalized === city + " ca" || normalized === city + " california" || normalized === city + " calif";
     });
     result.push({ id, label: target.label, candidates: [...new Set(candidates)] });
   }
@@ -47,7 +46,7 @@ function isoDate(raw: unknown): string | null {
 const mmddyyyy = (d: Date) => `${String(d.getUTCMonth()+1).padStart(2,"0")}/${String(d.getUTCDate()).padStart(2,"0")}/${d.getUTCFullYear()}`;
 function keyOf(x: any): string {
   const link = String(x?.company_link ?? "");
-  return link.startsWith("/company/") ? "company/" + link.slice("/company/".length) : String(x?.key ?? "");
+  return link.startsWith("/company/") ? "company/" + link.slice("/company/".length) : "";
 }
 export async function searchPortProspects(
   request: IyRequest,
@@ -61,7 +60,7 @@ export async function searchPortProspects(
   const pageSize = Number(body?.pageSize ?? 25);
   if (!Array.isArray(ids) || !ids.length || ids.length > 2 ||
       ids.some(id => !(id in TARGETS)) || new Set(ids).size !== ids.length ||
-      !Number.isInteger(page) || page < 1 || page > 3 ||
+      !Number.isInteger(page) || page < 1 || page > 4 ||
       !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 25 ||
       body?.months !== 12 || body?.minimumDocuments !== 25) {
     throw new Error("INVALID_PORT_FILTERS");
@@ -79,7 +78,7 @@ export async function searchPortProspects(
   start.setUTCDate(start.getUTCDate()+1);
   // Query a bounded prefix from each port to merge and rank reliably within the window.
   // We deliberately disclose this cap: exact global pagination requires server-side indexing.
-  const fetchSize = Math.min(page * pageSize, 75);
+  const fetchSize = 50; // Stable, bounded top-50 per selected port across pages.
   const perPort = await Promise.all(ids.map(async id => {
     const url = new URL(API + "/powerquery/us-import/companies");
     url.searchParams.set("entry_port", selected[id]);
@@ -120,6 +119,7 @@ export async function searchPortProspects(
     source: "importyeti-powerquery",
     countBasis: "provider_documents",
     results: qualified.slice((page-1)*pageSize, page*pageSize),
+    allResults: qualified,
     page, pageSize,
     totalWithinFetchedWindow: qualified.length,
     exhaustive: perPort.every(p => typeof p.payload?.data?.totalCompanies === "number" && p.payload.data.totalCompanies <= p.items.length),
