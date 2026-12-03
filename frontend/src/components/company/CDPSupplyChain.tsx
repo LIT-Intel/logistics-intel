@@ -74,6 +74,7 @@ import {
   formatEntryPortLabel,
 } from "@/api/portLanes";
 import CDPForwarders from "@/components/company/CDPForwarders";
+import CompanyPortIntelligence from "@/components/company/CompanyPortIntelligence";
 import InlandFreightCard from "@/components/company/InlandFreightCard";
 import RelationshipIntelCard from "@/components/company/RelationshipIntelCard";
 import { laneRegionColor } from "@/lib/laneRegions";
@@ -484,6 +485,7 @@ function CDPSupplyChainBody({
           containerProfile={containerProfile}
           recentBols={recentBols}
           companyName={companyName}
+          companyKey={sourceCompanyKey ?? null}
         />
       )}
       {sub === "suppliers" && (
@@ -1299,8 +1301,10 @@ function LanesView({
   containerProfile,
   recentBols,
   companyName,
+  companyKey,
 }: {
   canonicalLanes: any[];
+  companyKey: string | null;
   globeLanes?: any[];
   carriers: CarrierRow[];
   forwarders: ForwarderRow[];
@@ -1334,6 +1338,7 @@ function LanesView({
   //   4. CombinedLaneIntelligenceTable (full table — operator drill-down)
   return (
     <>
+      <CompanyPortIntelligence companyKey={companyKey} />
       {companyName && (
         <LaneMixStackedBar
           companyName={companyName}
