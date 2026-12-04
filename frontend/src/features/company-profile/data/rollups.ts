@@ -160,7 +160,7 @@ export type BlendMode = "docs" | "lane" | "full";
 /** Which mode the current filter state allows (see module doc). */
 export function blendMode(ds: ShipmentDataset, f: Filters): BlendMode {
   if (!ds.rollup) return "docs";
-  if (f.carrier?.length || f.supplier?.length || f.product?.length || f.ctype?.length) return "docs";
+  if (f.carrier?.length || f.supplier?.length || f.product?.length || f.ctype?.length || f.originLocality?.length || f.entryPort?.length) return "docs";
   if (f.lane?.length) {
     return f.lane.every((k) => ds.rollup!.laneByKey[k]) ? "lane" : "docs";
   }
