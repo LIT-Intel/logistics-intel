@@ -571,7 +571,7 @@ export function TradeLanesOpenView(props: {
           <div className="flex gap-3 border-t border-[rgba(255,255,255,0.08)] px-4 py-2.5 text-[11px] text-[#94a3b8]">
             <span className="flex items-center gap-1.5">
               <span className="h-[3px] w-[18px] rounded-[2px] bg-[#94a3b8]" />
-              Line weight = mapped, verified arrival BOL share
+              Line weight = observed country-lane BOL share
             </span>
             <span className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full border-2 border-white" />
@@ -581,7 +581,12 @@ export function TradeLanesOpenView(props: {
         </div>
       )}
 
-      {/* Company-wide monthly totals and attributed BOLs are distinct evidence levels. */}
+      {periodHasLanes && view.lanes.some(l=>!l.dPort) && (
+        <div className="absolute bottom-20 left-1/2 z-[550] max-w-[min(560px,88vw)] -translate-x-1/2 rounded-lg border border-white/20 bg-[#0b192d]/95 px-4 py-2 text-center text-[11px] text-white shadow-lg">
+          Illustrative country-level corridors; mapped U.S. endpoints are not verified discharge ports. The historical Port Activity section shows recorded exact seaport pairs.
+        </div>
+      )}
+            {/* Company-wide monthly totals and attributed BOLs are distinct evidence levels. */}
       <div className="absolute bottom-5 left-1/2 z-[550] max-w-[min(560px,88vw)] -translate-x-1/2 rounded-xl border border-white/20 bg-[#0b192d]/95 px-4 py-2 text-center text-[11px] text-white shadow-lg" role="status">
         {laneCoverage.reported.toLocaleString()} reported shipments · {laneCoverage.observed.toLocaleString()} BOLs with identified origin/destination · {laneCoverage.unattributed.toLocaleString()} not lane-attributed
         {!laneCoverage.laneMonthlyAvailable && <span className="block text-amber-200">Full lane-level monthly volumes unavailable — map proportions are based on observed BOLs.</span>}

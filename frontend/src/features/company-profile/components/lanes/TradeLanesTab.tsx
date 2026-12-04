@@ -167,10 +167,6 @@ export function TradeLanesTab({
   hqLabel?: string;
 }) {
   const reduced = useReducedMotion();
-  const [portQuery,setPortQuery] = React.useState("");
-  const [localityQuery,setLocalityQuery] = React.useState("");
-  const filteredPortOptions = view.entryPorts.filter(x=>x.label.toLowerCase().includes(portQuery.toLowerCase()));
-  const filteredLocalities = view.originLocalities.filter(x=>x.label.toLowerCase().includes(localityQuery.toLowerCase()));
 
   const exportCsv = () => {
     const esc = (s: string) => '"' + String(s).replace(/"/g, '""') + '"';
@@ -209,33 +205,6 @@ export function TradeLanesTab({
         </p>
       </div>
 
-      {/* Exact-match, shipment-level origin and arrival filters. The country
-          labels are not falsely treated as U.S. discharge ports. */}
-      <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-2">
-        <div>
-          <label htmlFor="origin-locality-filter" className="text-xs font-semibold text-slate-700">Find source origin city / locality</label>
-          <input id="origin-locality-filter" value={localityQuery} onChange={e=>setLocalityQuery(e.target.value)}
-            placeholder="Search exact city/locality…" className="mt-1 w-full rounded-md border border-slate-200 bg-white p-2 text-sm"/>
-          <div className="mt-2 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
-            {filteredLocalities.slice(0,40).map(item=><button key={item.key} type="button" onClick={item.onClick}
-              aria-pressed={item.active} className={item.active?"rounded-md bg-blue-700 px-2 py-1 text-xs text-white":"rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"}>
-              {item.label} ({item.valN})</button>)}
-          </div>
-          <p className="mt-2 text-[11px] text-slate-500">Source address locality; may not be an ocean loading terminal. Selecting a value filters the BOL-level charts.</p>
-        </div>
-        <div>
-          <label htmlFor="arrival-port-filter" className="text-xs font-semibold text-slate-700">Find verified U.S. arrival port</label>
-          <input id="arrival-port-filter" value={portQuery} onChange={e=>setPortQuery(e.target.value)}
-            placeholder="Search exact port name…" className="mt-1 w-full rounded-md border border-slate-200 bg-white p-2 text-sm"/>
-          <div className="mt-2 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
-            {filteredPortOptions.map(item=><button key={item.key} type="button" onClick={item.onClick}
-              aria-pressed={item.active} className={item.active?"rounded-md bg-blue-700 px-2 py-1 text-xs text-white":"rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"}>
-              {item.label} ({item.valN})</button>)}
-          </div>
-          {!view.entryPorts.length&&<p className="mt-2 text-xs text-amber-700">No verified arrival port in the recent BOL sample. Filter the separate historical U.S. Port Activity panel above instead; those records are not part of this 12-month BOL view.</p>}
-          {!!view.entryPorts.length&&<p className="mt-2 text-[11px] text-slate-500">Only ports confirmed on individual BOLs are selectable. Other dates and aggregate records are not assigned a guessed port.</p>}
-        </div>
-      </div>
       {/* b) lane cards grid */}
       <div className="grid gap-[14px] [grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))]">
         {lanesView.lanesD.map((l) => (
