@@ -62,7 +62,11 @@ export function withHistoricalPortEvidence<T extends ProfileView>(
   if(!rows.length) return view;
   const lanes=view.lanes.map(l=>{
     const prior=historicalTopPortForCountry(rows,l.oc);
-    if(!prior) return l;
+    if(!prior) return {
+      ...l,
+      label:`${l.origin} → U.S. (port not in historical records)`,
+      sub:`${l.oPort ? l.oPort + " (supplier locality) · " : ""}No matching historical port route for this country`,
+    };
     const portShort=prior.entryPort.replace(/, (?:California|Georgia|South Carolina|Virginia|Washington|Texas|New Jersey|New York)$/i,"");
     return {
       ...l,
@@ -89,7 +93,11 @@ export function decorateLaneCards<T extends {lanesD: Array<{oc:string;label:stri
     ...lanesView,
     lanesD:lanesView.lanesD.map(l=>{
       const prior=historicalTopPortForCountry(rows,l.oc);
-      if(!prior)return l;
+      if(!prior)return {
+        ...l,
+        label:l.label.replace(/U\\.S\\. \\(arrival port unverified or mixed\\)/i,"U.S. (port not recorded)"),
+        route:"No matching historical port-pair record for this origin country",
+      };
       const portShort=prior.entryPort.replace(/, (?:California|Georgia|South Carolina|Virginia|Washington|Texas|New Jersey|New York)$/i,"");
       return {
         ...l,
