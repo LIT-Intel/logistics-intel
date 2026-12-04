@@ -37,8 +37,14 @@ export async function interpretHarveyQuestion(question:string, previousQuestion?
   });
   if(error || !data)throw new Error("Harvey research is currently unavailable.");
   if(!data.ok) return data.clarification || "I can interpret that request, but a verified data tool is not available yet.";
+  const portLines=data.mode==="historical_company_port_lanes" && Array.isArray(data.rows)
+    ? data.rows.slice(0,20).map((r:Record<string,unknown>,i:number)=>
+      (i+1)+". "+String(r.exit_port||"Unknown origin")+" → "+String(r.entry_port||"Unknown entry")+
+      " · "+(r.historical_recorded_shipments==null?"count unavailable":Number(r.historical_recorded_shipments).toLocaleString()+" historical recorded shipments"))
+    : [];
   const text=[data.summary?.explanation,
-    ...(Array.isArray(data.rows)?data.rows.slice(0,15).map((r:Record<string,unknown>,i:number)=>{
+    ...portLines,
+    ...(data.mode!=="historical_company_port_lanes" && Array.isArray(data.rows)?data.rows.slice(0,15).map((r:Record<string,unknown>,i:number)=>{
       const name=String(r.company_name||"Unnamed company").slice(0,120).replace(/[\\[\\]]/g,"");
       const location=[r.city,r.state].filter(Boolean).join(", ");
       const url=typeof r.website==="string" && r.website.startsWith("https://") ? r.website : null;
