@@ -40,8 +40,10 @@ export async function executeHarveyResearchSearch(
     if(plan) {
       const portTool=selectHistoricalPortTool(plan,question);
       // No implicit historical shipment access. Missing authorization is a planning-only response.
-      if(portTool && authorizeHistoricalPorts && await authorizeHistoricalPorts())
-        return await executeHistoricalPortTool(userClient,portTool);
+      if (portTool) {
+        const result = await executeAuthorizedHistoricalPortTool(userClient,portTool,authorizeHistoricalPorts);
+        if (result) return result;
+      }
       const tool=selectCompanyTool(plan,question);
       if(tool) return await executeDirectoryCompanySearch(userClient,tool);
       return {
