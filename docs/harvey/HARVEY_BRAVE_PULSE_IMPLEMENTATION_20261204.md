@@ -74,3 +74,11 @@
 - Results now include row-level quality fields and bounded-page quality counts; no raw shipment rows were altered.
 - Live baseline: Tesla had 67 dated 2026 BOLs, 50 without TEU, 63 without mode, 42 generic U.S. destinations. HomeGoods had 80 historical port pairs, 58 with missing destination port code; source refresh 2026-08-19. These are observations, not promised post-deployment results.
 - Remaining: validate port codes against a trusted port-code reference; verify upstream TEU/mode extraction; source/reporting-window lineage; full signed-in user flows. Feature remains disabled.
+
+## 2026-12-04: source root-cause and historical-port gate
+- Four Harvey CI workflows passed at commit `828ff4f` prior to this patch. New guard tests require separate CI completion.
+- Live `lit_unified_shipments` by ingest source: 29,810 `snapshot` rows and 322 `history` rows.
+- For `snapshot` rows, raw payload has a `TEU` key in 5,352 rows and no `transport_mode` key in any of 29,810; the normalized table has 24,458 missing TEU and 21,526 missing transport mode. The missing TEU is therefore primarily source absence, not evidence of a broken numeric parser. No inferred TEU backfill.
+- The shared `materialize_bols.ts` builder currently falls back from port to city/country when no route port is supplied. The source `shipping_route` frequently describes a broad trade region (e.g. `Asia,Pacific`), not named ports. This remains a documented upstream normalization issue, not a verified port mapping.
+- **Historical port access fix:** `harvey_research_search.ts` now calls `executeAuthorizedHistoricalPortTool`. This executes SQL only when the request's server-side `resolveHarveyShipmentGate` callback approves active org, explicit premium entitlement and rollout. Missing, false or erroring authorization returns planning-only response with no port rows. No frontend enablement, entitlement row, flag or production deployment.
+- Release prerequisites: authenticated entitlement-negative E2E test, RLS direct REST review, canonical port-code reference, source-specific missing-value rendering, and complete CI.
