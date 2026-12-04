@@ -70,7 +70,7 @@ export function match(
   for (const d of DIMS) {
     if (d === skip) continue;
     const v = st.f[d];
-    if (v && v.length && !v.includes(r[d] as string)) return false;
+    if (v && v.length && !v.includes(String(r[d] ?? ""))) return false;
   }
   return true;
 }
@@ -173,7 +173,8 @@ function datasetMeta(ds: ShipmentDataset): DatasetMeta {
     const origin = top(laneOrigin.get(k)) || oc;
     laneOc.set(k, oc);
     laneOriginOut.set(k, origin);
-    laneLabel.set(k, origin + " → " + (dc || "US"));
+    const verified = top(laneDPort.get(k));
+    laneLabel.set(k, origin + " → " + (verified || (dc === "US" ? "U.S. · arrival port unverified" : dc + " · port unverified")));
     lanePorts.set(k, { oPort: top(laneOPort.get(k)), dPort: top(laneDPort.get(k)) });
   }
   const meta: DatasetMeta = {
@@ -663,7 +664,7 @@ export function computeView(ds: ShipmentDataset, st: ProfileState, A: ProfileAct
 
   const lanes = facet("lane", (k) => {
     const p = meta.lanePorts.get(k);
-    return p && p.oPort ? p.oPort + " → " + (p.dPort || "US") : "";
+    return p && p.oPort ? p.oPort + " (source locality) → " + (p.dPort || "arrival port unverified") : "Origin locality unavailable → arrival port unverified";
   }).map((l) => ({
     ...l,
     oc: meta.laneOc.get(l.key) ?? l.key.split("-")[0],
@@ -995,7 +996,7 @@ export function computeLanes(ds: ShipmentDataset, st: ProfileState, A: ProfileAc
   // domestic leg: loads per port of entry (Σ containers, LCL counts 1)
   const dg: Record<string, { port: string; shipments: number; loads: number }> = {};
   cur.forEach((r) => {
-    const port = r.dPort || "Unknown port";
+    const port = r.dPort || "Arrival port unverified";
     const o = dg[port] || (dg[port] = { port, shipments: 0, loads: 0 });
     o.shipments++;
     o.loads += r.containers || 1;
