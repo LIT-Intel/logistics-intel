@@ -28,9 +28,19 @@ Deno.test("rejects model-omitted freight constraints from original question",()=
  check(selectCompanyTool(base,"Find companies in Georgia country")===null,"ambiguous Georgia country");
 });
 Deno.test("only company or verified state filters can call directory",()=>{
- check(selectCompanyTool(base)?.state==="Georgia","expected reviewed state");
+ check(selectCompanyTool(base,"Find companies in Georgia")?.state==="Georgia","expected reviewed state");
  check(selectCompanyTool({...base,geography:"North America",company:null})===null,"broad geography cannot run");
- check(selectCompanyTool({...base,geography:null,company:"Spanx"})?.company==="Spanx","named company missing");
+ check(selectCompanyTool({...base,geography:null,company:"Spanx"},"Find Spanx company")?.company==="Spanx","named company missing");
+});
+Deno.test("rejects unsupported industry, ranking, company roles and excessive counts",()=>{
+ for(const q of ["Find 10 technology companies in Georgia","Show the top companies in Georgia",
+    "List Georgia companies excluding freight brokers","Find companies with offices in Georgia",
+    "Find 100 companies in Georgia"]) {
+  check(selectCompanyTool(base,q)===null,"ignored requested constraint: "+q);
+ }
+ check(selectCompanyTool(base,"Show 5 companies in Georgia")?.limit===5,"explicit limit ignored");
+ check(selectCompanyTool({...base,company:"Spanx"},"Find companies in Georgia")===null,"hallucinated name filter");
+ check(selectCompanyTool({...base,geography:"Georgia"},"Find companies in Texas")===null,"hallucinated state filter");
 });
 Deno.test("bounded org-authorized directory result does not invent shipment totals",async()=>{
  const events:string[]=[];
@@ -46,7 +56,7 @@ Deno.test("bounded org-authorized directory result does not invent shipment tota
   async limit(n:number){events.push("limit:"+n);return {data:rows,error:null};},
  };
  const client={from:(table:string)=>{events.push("from:"+table);return chain;}};
- const response=await executeDirectoryCompanySearch(client,selectCompanyTool(base)!);
+ const response=await executeDirectoryCompanySearch(client,selectCompanyTool(base,"Find companies in Georgia")!);
  check(response.ok && response.returned===2,"real rows not reflected");
  check(response.result_count===null && response.result_set_id===null,"invented count or result_id");
  check(response.rows?.[0]?.website==="https://example.com/","safe source link missing");
@@ -58,7 +68,7 @@ Deno.test("bounded org-authorized directory result does not invent shipment tota
 Deno.test("query errors fail closed",async()=>{
  const chain:any={select(){return this},eq(){return this},order(){return this},ilike(){return this},
   async limit(){return {data:null,error:{message:"oops"}}}};
- const result=await executeDirectoryCompanySearch({from:()=>chain},selectCompanyTool(base)!);
+ const result=await executeDirectoryCompanySearch({from:()=>chain},selectCompanyTool(base,"Find companies in Georgia")!);
  check(result.ok===false && result.error==="directory_query_failed","query failure leaked");
 });
 
