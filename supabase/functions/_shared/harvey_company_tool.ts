@@ -51,14 +51,12 @@ function verifiedWebsite(value:unknown):string|null {
 }
 export async function executeDirectoryCompanySearch(userClient:any,plan:DirectoryToolPlan) {
   // The user-scoped client enforces existing Data API policies. No service key.
+  const term=plan.company?.replace(/[%_\\]/g,"").trim() ?? null;
+  if(plan.company && (!term || !/[a-z0-9]/i.test(term)))return {ok:false,error:"invalid_company_filter"};
   let q=userClient.from("lit_company_directory")
     .select("id,company_name,city,state,industry,company_type,website,source")
     .eq("is_active",true).order("company_name",{ascending:true});
-  if(plan.company){
-    const term=plan.company.replace(/[%_\\]/g,"").trim();
-    if(!term || !/[a-z0-9]/i.test(term))return {ok:false,error:"invalid_company_filter"};
-    q=q.ilike("company_name","%"+term+"%");
-  }
+  if(term)q=q.ilike("company_name","%"+term+"%");
   if(plan.state)q=q.ilike("state",plan.state);
   const {data,error}=await q.limit(plan.limit+1);
   if(error)return {ok:false,error:"directory_query_failed"};
