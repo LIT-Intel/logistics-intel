@@ -18,6 +18,22 @@ export async function resolveHarveyShipmentGate(
       .select("org_id").eq("org_id",orgId).eq("user_id",userId)
       .eq("status","active").maybeSingle();
     if (membership.error || !membership.data) return {...DENIED};
+    // The canonical get_entitlements RPC returns plan features even when billing
+    // is expired; require a live subscription independently.
+    const billing = await admin.from("subscriptions")
+      .select("status,organization_id,expires_at,trial_ends_at")
+      .eq("user_id",userId).maybeSingle();
+    if (billing.error || !billing.data) return {...DENIED};
+    const sub = billing.data;
+    const status = String(sub.status ?? "").toLowerCase();
+    if (status !== "active" && status !== "trialing") return {...DENIED};
+    if (sub.organization_id && sub.organization_id !== orgId) return {...DENIED};
+    const now = Date.now();
+    const expiration = sub.expires_at ? Date.parse(sub.expires_at) : null;
+    if (expiration !== null && (!Number.isFinite(expiration) || expiration <= now)) return {...DENIED};
+    if (status === "trialing" && sub.trial_ends_at &&
+        (!Number.isFinite(Date.parse(sub.trial_ends_at)) || Date.parse(sub.trial_ends_at) <= now))
+      return {...DENIED};
     const [ent,flag] = await Promise.all([
       admin.rpc("get_entitlements",{p_org_id:orgId,p_user_id:userId}),
       admin.from("lit_feature_flags").select("global_kill,rollout")
