@@ -5,6 +5,11 @@ on:
       - "supabase/functions/harvey-company-evidence/**"
       - "supabase/functions/_shared/harvey_company_evidence_query*"
       - "supabase/functions/_shared/harvey_shipment_gate*"
+      - "frontend/src/api/harveyCompanyEvidence.ts"
+      - "frontend/src/features/company-profile/data/useCompanyShipments.ts"
+      - "frontend/src/features/company-profile/data/useHistoricalPortRows.ts"
+      - "frontend/src/api/portLanes.ts"
+      - "frontend/src/components/company/AccountDossierV2.tsx"
       - ".github/workflows/harvey-authorized-evidence-ci.yml"
 permissions:
   contents: read
@@ -22,3 +27,14 @@ jobs:
         run: deno test --no-config supabase/functions/_shared/harvey_shipment_gate.test.ts
       - name: Typecheck endpoint
         run: deno check --no-config supabase/functions/harvey-company-evidence/index.ts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Build guarded frontend cutover
+        working-directory: frontend
+        run: npm run build
