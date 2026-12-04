@@ -38,9 +38,20 @@ export async function researchPublicWeb(question:string):Promise<HarveyPublicRes
     body:{question:q},
   });
   if(error||!data?.ok) {
-    const response = (error as {context?:Response}|null)?.context;
+    const context = (error as {context?:unknown}|null)?.context;
+    const response = context instanceof Response ? context : null;
     const status = response?.status;
-    throw new Error(publicResearchErrorMessage(data?.error,status));
+    let code:unknown = data?.error;
+    if(!code && response) {
+      // supabase.functions.invoke generally returns data=null on non-2xx.
+      // Read the structured error from the response instead of hiding 403/429.
+      try {
+        const body:unknown = await response.clone().json();
+        if(body && typeof body==="object" && "error" in body)
+          code=(body as {error:unknown}).error;
+      }catch { /* non-JSON errors use the status fallback */ }
+    }
+    throw new Error(publicResearchErrorMessage(code,status));
   }
   return data as HarveyPublicResearch;
 }
