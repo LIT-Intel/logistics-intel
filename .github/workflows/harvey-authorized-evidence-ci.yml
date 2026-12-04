@@ -1,0 +1,24 @@
+name: Harvey authorized evidence endpoint security
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/harvey-company-evidence/**"
+      - "supabase/functions/_shared/harvey_company_evidence_query*"
+      - "supabase/functions/_shared/harvey_shipment_gate*"
+      - ".github/workflows/harvey-authorized-evidence-ci.yml"
+permissions:
+  contents: read
+jobs:
+  access-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Validate bounded tenant query
+        run: deno test --no-config supabase/functions/_shared/harvey_company_evidence_query.test.ts
+      - name: Validate shipment plan gate
+        run: deno test --no-config supabase/functions/_shared/harvey_shipment_gate.test.ts
+      - name: Typecheck endpoint
+        run: deno check --no-config supabase/functions/harvey-company-evidence/index.ts
