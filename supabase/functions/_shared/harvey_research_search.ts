@@ -43,6 +43,25 @@ export async function executeHarveyResearchSearch(
       if (portTool) {
         const result = await executeAuthorizedHistoricalPortTool(userClient,portTool,authorizeHistoricalPorts);
         if (result) return result;
+        // An available dataset is not an authorization grant. Never replace a
+        // denied lookup with an empty result or the model's generic plan.
+        return {
+          ok:true, version:"harvey_research_search_v2",
+          mode:"restricted_historical_port", access_status:"not_enabled_for_workspace",
+          plan, result_set_id:null, result_count:null, returned:0,
+          rows:[], next_cursor:null,
+          summary:{
+            title:"Historical port research is restricted",
+            explanation:"Historical port-pair evidence is not enabled for your workspace. This is an access restriction, not an indication that the company has no shipment records.",
+            caveats:[
+              "No historical port records were queried or disclosed.",
+              "Use the existing Company Profile port panel if your plan permits it. Premium shipment evidence remains disabled until access controls are validated.",
+            ],
+          },
+          evidence:null,
+          suggestions:["Review the Company Profile's permitted historical port activity", "Ask Harvey to find company-directory records instead"],
+          read_only:true, crm_actions_executed:false,
+        };
       }
       const tool=selectCompanyTool(plan,question);
       if(tool) return await executeDirectoryCompanySearch(userClient,tool);
