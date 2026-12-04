@@ -15,6 +15,9 @@ export function selectHistoricalPortTool(plan:ResearchPlan,question:string):Hist
   if(/\b(?:last|past|recent|today|current|this year|year.to.date|202[0-9]|20[0-9]{2}|monthly|weekly|air|awb|domestic|truck)\b/i.test(question))return null;
   // Do not infer a company ID from an arbitrary user string containing
   // punctuation or path syntax. Company key is an exact normalized slug.
+  // The requested company must be named in this turn. Do not let an LLM
+  // hallucinate a company selector or infer one from unverified history.
+  if(!question.toLowerCase().includes(plan.company.trim().toLowerCase()))return null;
   const clean=plan.company.trim().toLowerCase();
   if(clean.length<2||clean.length>100||!/^[a-z0-9][a-z0-9 .&'-]*$/.test(clean))return null;
   const key=clean.replace(/&/g," and ").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
