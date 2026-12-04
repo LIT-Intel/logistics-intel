@@ -95,7 +95,7 @@ export function decorateLaneCards<T extends {lanesD: Array<{oc:string;label:stri
       const prior=historicalTopPortForCountry(rows,l.oc);
       if(!prior)return {
         ...l,
-        label:l.label.replace(/U\\.S\\. \\(arrival port unverified or mixed\\)/i,"U.S. (port not recorded)"),
+        label:l.label.replace("U.S. (arrival port unverified or mixed)","U.S. (port not recorded)"),
         route:"No matching historical port-pair record for this origin country",
       };
       const portShort=prior.entryPort.replace(/, (?:California|Georgia|South Carolina|Virginia|Washington|Texas|New Jersey|New York)$/i,"");
