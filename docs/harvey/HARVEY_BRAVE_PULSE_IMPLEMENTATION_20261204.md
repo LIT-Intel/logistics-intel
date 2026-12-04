@@ -82,3 +82,9 @@
 - The shared `materialize_bols.ts` builder currently falls back from port to city/country when no route port is supplied. The source `shipping_route` frequently describes a broad trade region (e.g. `Asia,Pacific`), not named ports. This remains a documented upstream normalization issue, not a verified port mapping.
 - **Historical port access fix:** `harvey_research_search.ts` now calls `executeAuthorizedHistoricalPortTool`. This executes SQL only when the request's server-side `resolveHarveyShipmentGate` callback approves active org, explicit premium entitlement and rollout. Missing, false or erroring authorization returns planning-only response with no port rows. No frontend enablement, entitlement row, flag or production deployment.
 - Release prerequisites: authenticated entitlement-negative E2E test, RLS direct REST review, canonical port-code reference, source-specific missing-value rendering, and complete CI.
+
+## Release-blocking date provenance correction
+- Code audit found `company-history-ingest/index.ts` maps upstream `arrival_date` (or estimated arrival date) to `shipmentDate`, which `materialize_bols.ts` persists to `lit_unified_shipments.bol_date`. Thus `history` records cannot be assumed to have a genuine BOL date.
+- Harvey's `harvey_dated_shipments.ts` now hard-filters `ingest_source='snapshot'` at query time and defensively checks that source in returned rows. History is explicitly listed as excluded evidence. This is a bounded safety correction; it does not rewrite any stored shipment dates or retroactively repair source data.
+- Added regression coverage to prevent deep-history arrivals from appearing as BOL records. Direct live signed-in tests and provenance repair are still release blockers.
+- Further work: identify distinct upstream issue/departure/arrival dates, persist accurate date semantics in a reviewed migration, backfill from original source with audit fields, and compare before enabling history for Harvey.
