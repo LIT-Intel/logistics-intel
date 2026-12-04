@@ -14,6 +14,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { readAllRows } from "@/api/readAllRows";
+import {SECURE_COMPANY_EVIDENCE_ENABLED,getAuthorizedCompanyEvidenceAll} from "@/api/harveyCompanyEvidence";
 import { useAuth } from "@/auth/AuthProvider";
 import type { RecentBolInput, UnifiedShipmentDbRow } from "./normalizeShipments";
 import {
@@ -64,7 +65,14 @@ export function useCompanyArchiveBundle(companyKey: string | null | undefined) {
   // Monthly totals paint independently of the larger document/lane archives.
   const bols = useQuery({
     queryKey:[...scope,"bols"], enabled, staleTime:FIVE_MIN,
-    queryFn:()=>readAllRows<UnifiedShipmentDbRow>((from, to) => supabase
+    queryFn:()=>SECURE_COMPANY_EVIDENCE_ENABLED
+      ? (!orgId
+          ? Promise.reject(new Error("Active workspace required for shipment evidence"))
+          : getAuthorizedCompanyEvidenceAll<UnifiedShipmentDbRow>("bols",archiveKey!,orgId,10000).then(x=>{
+            if(x.truncated)throw new Error("Shipment archive exceeds secure pagination cap");
+            return x.rows;
+          }))
+      : readAllRows<UnifiedShipmentDbRow>((from, to) => supabase
           .from("lit_unified_shipments")
           .select(BOL_COLS)
           .eq("company_id", archiveKey)

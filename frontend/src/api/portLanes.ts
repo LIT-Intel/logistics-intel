@@ -29,6 +29,8 @@
  */
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
+import {useAuth} from "@/auth/AuthProvider";
+import {SECURE_COMPANY_EVIDENCE_ENABLED,getAuthorizedCompanyEvidencePage} from "@/api/harveyCompanyEvidence";
 import { usePlaceCentroids, type PlaceCentroid } from "@/api/geoCentroids";
 
 const FIVE_MIN = 5 * 60 * 1000;
@@ -157,12 +159,19 @@ export function useCompanyPortLanes(
   companyId: string | null | undefined,
 ): UseQueryResult<CompanyPortLane[]> {
   const slug = bareSlug(companyId);
+  const {orgId}=useAuth();
   return useQuery({
-    queryKey: ["company-port-lanes", slug ?? ""],
+    queryKey: ["company-port-lanes", slug ?? "",orgId,SECURE_COMPANY_EVIDENCE_ENABLED],
     enabled: Boolean(slug),
     staleTime: FIVE_MIN,
     queryFn: async (): Promise<CompanyPortLane[]> => {
       if (!slug) return [];
+      if(SECURE_COMPANY_EVIDENCE_ENABLED){
+        if(!orgId)throw new Error("Active workspace required for port lanes");
+        const response=await getAuthorizedCompanyEvidencePage<CompanyPortLane>(
+          "ports",slug,orgId,0,PORT_LANE_LIMIT);
+        return response.rows.filter(r=>r.exit_port&&r.entry_port);
+      }
       const { data, error } = await supabase
         .from("lit_company_port_lanes")
         .select(

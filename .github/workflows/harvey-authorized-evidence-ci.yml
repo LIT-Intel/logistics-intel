@@ -1,0 +1,44 @@
+name: Harvey authorized evidence endpoint security
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/harvey-company-evidence/**"
+      - "supabase/functions/_shared/harvey_company_evidence_query*"
+      - "supabase/functions/_shared/harvey_shipment_gate*"
+      - "frontend/src/api/harveyCompanyEvidence.ts"
+      - "frontend/src/api/harveyCompanyEvidence.test.ts"
+      - "frontend/src/features/company-profile/data/useCompanyShipments.ts"
+      - "frontend/src/features/company-profile/data/useHistoricalPortRows.ts"
+      - "frontend/src/api/portLanes.ts"
+      - "frontend/src/components/company/AccountDossierV2.tsx"
+      - ".github/workflows/harvey-authorized-evidence-ci.yml"
+permissions:
+  contents: read
+jobs:
+  access-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Validate bounded tenant query
+        run: deno test --no-config supabase/functions/_shared/harvey_company_evidence_query.test.ts
+      - name: Validate shipment plan gate
+        run: deno test --no-config supabase/functions/_shared/harvey_shipment_gate.test.ts
+      - name: Typecheck endpoint
+        run: deno check --no-config supabase/functions/harvey-company-evidence/index.ts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Verify authorized company evidence frontend behavior
+        working-directory: frontend
+        run: npx vitest run src/api/harveyCompanyEvidence.test.ts
+      - name: Build guarded frontend cutover
+        working-directory: frontend
+        run: npm run build
