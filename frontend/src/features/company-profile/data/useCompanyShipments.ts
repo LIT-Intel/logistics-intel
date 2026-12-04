@@ -68,7 +68,10 @@ export function useCompanyArchiveBundle(companyKey: string | null | undefined) {
     queryFn:()=>SECURE_COMPANY_EVIDENCE_ENABLED
       ? (!orgId
           ? Promise.reject(new Error("Active workspace required for shipment evidence"))
-          : getAuthorizedCompanyEvidenceAll<UnifiedShipmentDbRow>("bols",archiveKey!,orgId,10000).then(x=>x.rows))
+          : getAuthorizedCompanyEvidenceAll<UnifiedShipmentDbRow>("bols",archiveKey!,orgId,10000).then(x=>{
+            if(x.truncated)throw new Error("Shipment archive exceeds secure pagination cap");
+            return x.rows;
+          }))
       : readAllRows<UnifiedShipmentDbRow>((from, to) => supabase
           .from("lit_unified_shipments")
           .select(BOL_COLS)
