@@ -308,7 +308,7 @@ export interface ProfileView {
   cadence: any[];
   readout: { title: string; value: string; sub: string };
   rbTicks: any[];
-  lanes: (FacetItemVM & { oc: string; origin: string; oPort: string; dPort: string })[];
+  lanes: (FacetItemVM & { oc: string; origin: string; oPort: string; dPort: string; historicalOriginPort?:string; historicalEntryPort?:string; historicalShipments?:number; })[];
   carriers: FacetItemVM[];
   originLocalities: FacetItemVM[];
   entryPorts: FacetItemVM[];
