@@ -14,6 +14,8 @@ import type { ShipmentDataset } from "./data/types";
 import { computeLanes, computeView } from "./data/selectors";
 import { useCountUp } from "./data/useCountUp";
 import { useShipmentDataset, type AirCoverageSummary } from "./data/useCompanyShipments";
+import { useHistoricalPortRows } from "./data/useHistoricalPortRows";
+import { withHistoricalPortEvidence, decorateLaneCards } from "./data/historicalPortEvidence";
 import { useProfileState } from "./data/useProfileState";
 import { sourceServiceMix, type ServiceMix } from "./data/serviceMix";
 import { Card, FONT_BODY, FONT_DISPLAY } from "./components/ui";
@@ -44,6 +46,7 @@ export interface WorkspaceHandle {
   ready: boolean;
   view: ReturnType<typeof computeView> | null;
   lanesView: ReturnType<typeof computeLanes> | null;
+  historicalPortRows: import("./data/historicalPortEvidence").HistoricalPortRow[];
 }
 
 export function useCompanyProfileWorkspace(
@@ -57,25 +60,27 @@ export function useCompanyProfileWorkspace(
   const loading = demoDataset ? false : fetched.loading;
   const isSnapshotFallback = demoDataset ? false : fetched.isSnapshotFallback;
   const { state, actions, extra, ready } = useProfileState(dataset);
+  const historicalPortQuery = useHistoricalPortRows(companyKey, !demoDataset);
+  const historicalPortRows = historicalPortQuery.data?.rows ?? [];
 
   const baseView = useMemo(
-    () => (dataset && ready ? computeView(dataset, state, actions) : null),
-    [dataset, ready, state, actions],
+    () => (dataset && ready ? withHistoricalPortEvidence(computeView(dataset, state, actions),historicalPortRows) : null),
+    [dataset, ready, state, actions, historicalPortRows],
   );
   const disp = useCountUp(baseView ? baseView.targets : null);
   const view = useMemo(
     () =>
       dataset && ready && disp
-        ? computeView(dataset, { ...state, disp }, actions)
+        ? withHistoricalPortEvidence(computeView(dataset, { ...state, disp }, actions),historicalPortRows)
         : baseView,
-    [dataset, ready, state, actions, disp, baseView],
+    [dataset, ready, state, actions, disp, baseView, historicalPortRows],
   );
   const lanesView = useMemo(
-    () => (dataset && ready ? computeLanes(dataset, state, actions) : null),
-    [dataset, ready, state, actions],
+    () => (dataset && ready ? decorateLaneCards(computeLanes(dataset, state, actions),historicalPortRows) : null),
+    [dataset, ready, state, actions, historicalPortRows],
   );
 
-  return { airSummary: demoDataset ? null : fetched.airSummary, serviceMix: sourceServiceMix(sourceLoads), dataset, loading, detailsLoading: demoDataset ? false : fetched.detailsLoading, dataError: demoDataset ? false : fetched.dataError, isSnapshotFallback, state, actions, extra, ready, view, lanesView };
+  return { historicalPortRows, airSummary: demoDataset ? null : fetched.airSummary, serviceMix: sourceServiceMix(sourceLoads), dataset, loading, detailsLoading: demoDataset ? false : fetched.detailsLoading, dataError: demoDataset ? false : fetched.dataError, isSnapshotFallback, state, actions, extra, ready, view, lanesView };
 }
 
 export interface CompanyProfileWorkspaceProps {
@@ -246,6 +251,7 @@ export function CompanyProfileWorkspace({
           companyName={companyName}
           initialM0={state.m0}
           initialM1={state.m1}
+          historicalPortRows={workspace.historicalPortRows}
           onClose={() => setMapExpanded(false)}
           share={
             shareCompany
