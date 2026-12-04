@@ -1,4 +1,4 @@
-import {selectHistoricalPortTool,executeHistoricalPortTool} from "./harvey_historical_port_tool.ts";
+import {selectHistoricalPortTool,executeHistoricalPortTool,executeAuthorizedHistoricalPortTool} from "./harvey_historical_port_tool.ts";
 import type {ResearchPlan} from "./harvey_intent_planner.ts";
 const check=(x:boolean,m:string)=>{if(!x)throw new Error(m)};
 const plan:ResearchPlan={
@@ -46,4 +46,22 @@ Deno.test("database error fails closed",async()=>{
   async limit(){return {data:[],error:{message:"failed"}}}};
  const out=await executeHistoricalPortTool({from:()=>chain},{tool:"historical_company_port_lanes",company_key:"spanx",limit:50});
  check(out.ok===false,"ignored database failure");
+});
+
+Deno.test("premium historical port tool never queries without server authorization",async()=>{
+ const tool={tool:"historical_company_port_lanes" as const,company_key:"spanx",limit:50};
+ let hits=0;
+ const client={from:()=>{hits++;throw Error("unauthorized DB access")}};
+ for(const auth of [undefined,async()=>false,async()=>{throw Error("auth service down")}]) {
+   const result=await executeAuthorizedHistoricalPortTool(client,tool,auth);
+   check(result===null,"denied request did not fall back to planning");
+ }
+ check(hits===0,"unauthorized historical port query reached database");
+});
+Deno.test("explicitly authorized historical port tool stays read-only",async()=>{
+ const tool={tool:"historical_company_port_lanes" as const,company_key:"spanx",limit:50};
+ let selected=false;
+ const chain:any={select(){selected=true;return this},eq(){return this},order(){return this},async limit(){return {data:[],error:null}}};
+ const out=await executeAuthorizedHistoricalPortTool({from:()=>chain},tool,async()=>true);
+ check(selected&&out?.ok===true&&out?.returned===0,"authorized bounded query did not execute");
 });
