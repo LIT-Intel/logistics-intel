@@ -11,13 +11,13 @@ export function safeBraveUrl(input:unknown):string|null {
   try {
     const url=new URL(input);
     if(url.protocol!=="https:" || !url.hostname || url.username || url.password) return null;
-    if(url.hostname==="localhost" || url.hostname.endsWith(".localhost") || url.hostname.endsWith(".local"))return null;
+    if(url.hostname==="[::1]" || url.hostname==="[::]" || url.hostname==="localhost" || url.hostname.endsWith(".localhost") || url.hostname.endsWith(".local"))return null;
     const host=url.hostname.toLowerCase();
-    if(/^(?:127\\.|10\\.|192\\.168\\.|169\\.254\\.|0\\.|172\\.(?:1[6-9]|2[0-9]|3[01])\\.)/.test(host))return null;
+    if(/^(?:127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(?:1[6-9]|2[0-9]|3[01])\.)/.test(host))return null;
     return url.toString();
   } catch{return null;}
 }
-const clip=(s:unknown,max:number)=>typeof s==="string"?s.replace(/<[^>]*>/g," ").replace(/\\s+/g," ").trim().slice(0,max):"";
+const clip=(s:unknown,max:number)=>typeof s==="string"?s.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,max):"";
 export function normalizeBraveWeb(raw:unknown):BraveSource[] {
   const hits=(raw as {web?:{results?:unknown[]}}|null)?.web?.results;
   if(!Array.isArray(hits))return [];
@@ -26,7 +26,7 @@ export function normalizeBraveWeb(raw:unknown):BraveSource[] {
     if(!hit || typeof hit!=="object")continue;
     const h=hit as Record<string,unknown>,url=safeBraveUrl(h.url);
     if(!url)continue;
-    const key=url.split("#")[0].replace(/\\/$/,"");
+    const key=url.split("#")[0].replace(/\/$/,"");
     if(seen.has(key))continue;
     seen.add(key);
     out.push({title:clip(h.title,170)||new URL(url).hostname,url,description:clip(h.description,420),
