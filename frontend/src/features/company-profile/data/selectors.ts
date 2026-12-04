@@ -310,6 +310,8 @@ export interface ProfileView {
   rbTicks: any[];
   lanes: (FacetItemVM & { oc: string; origin: string; oPort: string; dPort: string })[];
   carriers: FacetItemVM[];
+  originLocalities: FacetItemVM[];
+  entryPorts: FacetItemVM[];
   suppliers: FacetItemVM[];
   products: FacetItemVM[];
   ctypes: (FacetItemVM & { checkable: true })[];
@@ -673,6 +675,8 @@ export function computeView(ds: ShipmentDataset, st: ProfileState, A: ProfileAct
     dPort: meta.lanePorts.get(l.key)?.dPort ?? "",
   }));
   const carriers = facet("carrier", (k) => k);
+  const originLocalities = facet("originLocality");
+  const entryPorts = facet("entryPort");
   const suppliers = facet("supplier", (k) => {
     const row = ROWS.find((r) => r.supplier === k);
     return row ? row.origin : "";
@@ -952,7 +956,7 @@ export function computeLanes(ds: ShipmentDataset, st: ProfileState, A: ProfileAc
         spend: fmtMoney(S.spend), spendN: S.spend,
         containers: fmtNum(S.containers),
         delta: fmtDelta(pc), deltaN: pc, deltaFg: tone.fg, deltaBg: tone.bg,
-        carriers,
+        carriers, originLocalities, entryPorts,
         topCarrier: carriers[0]?.label ?? "—",
         topSupplier: topOf("supplier"),
         topProduct: topOf("product"),
