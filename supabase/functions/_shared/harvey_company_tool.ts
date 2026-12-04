@@ -1,0 +1,80 @@
+import type { ResearchPlan } from "./harvey_intent_planner.ts";
+
+/** Only a reviewed, exact US state is executed as a filter.
+ * Everything else requires the user to narrow the geography first. */
+const states: Record<string,string> = {
+"alabama":"Alabama","alaska":"Alaska","arizona":"Arizona","arkansas":"Arkansas",
+"california":"California","colorado":"Colorado","connecticut":"Connecticut",
+"delaware":"Delaware","florida":"Florida","georgia":"Georgia","hawaii":"Hawaii",
+"idaho":"Idaho","illinois":"Illinois","indiana":"Indiana","iowa":"Iowa","kansas":"Kansas",
+"kentucky":"Kentucky","louisiana":"Louisiana","maine":"Maine","maryland":"Maryland",
+"massachusetts":"Massachusetts","michigan":"Michigan","minnesota":"Minnesota",
+"mississippi":"Mississippi","missouri":"Missouri","montana":"Montana","nebraska":"Nebraska",
+"nevada":"Nevada","new hampshire":"New Hampshire","new jersey":"New Jersey",
+"new mexico":"New Mexico","new york":"New York","north carolina":"North Carolina",
+"north dakota":"North Dakota","ohio":"Ohio","oklahoma":"Oklahoma","oregon":"Oregon",
+"pennsylvania":"Pennsylvania","rhode island":"Rhode Island","south carolina":"South Carolina",
+"south dakota":"South Dakota","tennessee":"Tennessee","texas":"Texas","utah":"Utah",
+"vermont":"Vermont","virginia":"Virginia","washington":"Washington",
+"west virginia":"West Virginia","wisconsin":"Wisconsin","wyoming":"Wyoming",
+};
+const aliases:Record<string,string>={"ga":"Georgia","ca":"California","tx":"Texas","fl":"Florida","ny":"New York","nj":"New Jersey","sc":"South Carolina","nc":"North Carolina","wa":"Washington"};
+export function exactState(v:string|null):string|null {
+  const key=(v??"").toLowerCase().trim().replace(/\s+(?:usa|united states)$/,"").trim();
+  return states[key]??aliases[key]??null;
+}
+export type DirectoryToolPlan={tool:"directory_company_search";company:string|null;state:string|null;limit:number};
+export function selectCompanyTool(plan:ResearchPlan):DirectoryToolPlan|null {
+  if(plan.intent!=="company_discovery"&&plan.intent!=="company_profile")return null;
+  // Never replace a freight, TEU, port, air, LCL or forwarder request with directory rows.
+  if(plan.shipping_mode!=="unknown"||plan.requested_metric)return null;
+  const company=plan.company?.trim().slice(0,120)||null;
+  const state=exactState(plan.geography);
+  if(!company&&!state)return null;
+  if(plan.geography&&!state)return null;
+  return {tool:"directory_company_search",company,state,limit:25};
+}
+export type CompanyDirectoryRow={
+ id:string;company_name:string|null;city:string|null;state:string|null;
+ industry:string|null;company_type:string|null;website:string|null;source:string|null;
+};
+const clean=(s:unknown,max=200)=>typeof s==="string"?s.trim().slice(0,max):null;
+export async function executeDirectoryCompanySearch(userClient:any,plan:DirectoryToolPlan) {
+  // The user-scoped client enforces existing Data API policies. No service key.
+  let q=userClient.from("lit_company_directory")
+    .select("id,company_name,city,state,industry,company_type,website,source")
+    .eq("is_active",true).order("company_name",{ascending:true});
+  if(plan.company)q=q.ilike("company_name","%"+plan.company.replace(/[%_\\]/g,"")+"%");
+  if(plan.state)q=q.ilike("state",plan.state);
+  const {data,error}=await q.limit(plan.limit+1);
+  if(error)return {ok:false,error:"directory_query_failed"};
+  const raw=(data??[]) as CompanyDirectoryRow[];
+  const rows=raw.slice(0,plan.limit).map(row=>({
+    id:row.id,company_name:clean(row.company_name),city:clean(row.city,120),
+    state:clean(row.state,100),industry:clean(row.industry,120),
+    company_type:clean(row.company_type,120),website:clean(row.website,250),
+    source:clean(row.source,100),
+  }));
+  return {
+    ok:true,version:"harvey_company_discovery_v1",mode:"directory_company_search",
+    executed_tool:"directory_company_search",
+    plan,result_set_id:null,result_count:null,result_count_status:"not_computed",
+    returned:rows.length,truncated:raw.length>plan.limit,rows,
+    summary:{
+      title:"Companies in the LIT directory",
+      explanation:"I found "+rows.length+" matching directory records"+(plan.state?" in "+plan.state:"")+
+        (plan.company?" related to "+plan.company:"")+". These are directory matches, not verified shipment or active customer relationships.",
+      caveats:[
+        "Company location is a directory field, not necessarily a freight origin or destination.",
+        "No BOL volume, TEU, shipment period, incumbent carrier or verified port was evaluated.",
+        "The list is alphabetical and limited to 25; it is not a ranking by buyer intent or freight activity.",
+      ],
+    },
+    evidence:{dataset:"lit_company_directory",metric_scope:"company_directory_only",
+      source_fields:["company_name","city","state","industry","company_type","source"],
+      reporting_window:null,quality_status:"directory_record_not_shipment_verified"},
+    suggestions:["Open a company profile to inspect sourced trade activity",
+      "Refine by exact U.S. state or company name"],
+    read_only:true,crm_actions_executed:false,
+  };
+}
