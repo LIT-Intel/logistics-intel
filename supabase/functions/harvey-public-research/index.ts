@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { handlePreflight, json, requireUser } from "../_shared/auth.ts";
 import { normalizeBraveWeb, researchQuery } from "../_shared/harvey_brave_sources.ts";
+import {workspaceWebResearchAllowed, providerResearchError, PUBLIC_RESEARCH_USER_HOURLY_LIMIT} from "../_shared/harvey_public_research_limits.ts";
 
 /**
  * An explicitly user-initiated, read-only public research tool for Pulse.
@@ -25,9 +26,7 @@ Deno.serve(async(req:Request)=>{
 
   // No public rollout until an operator explicitly names eligible workspaces.
   // The allowlist is server-only; never expose it or infer permission from JWT user metadata.
-  const eligibleOrgs=new Set((Deno.env.get("HARVEY_BRAVE_ALLOWED_ORGS")??"")
-    .split(",").map(v=>v.trim()).filter(Boolean));
-  if(!eligibleOrgs.has(String(member.org_id)))
+  if(!workspaceWebResearchAllowed(Deno.env.get("HARVEY_BRAVE_ALLOWED_ORGS"),member.org_id))
     return json({ok:false,error:"public_research_not_enabled"},403);
 
   let input:unknown;
@@ -47,7 +46,7 @@ Deno.serve(async(req:Request)=>{
   const {data:allowed,error:quotaError}=await auth.admin.rpc("check_rate_limit",{
     p_user_id:auth.user.id,
     p_endpoint:"harvey-public-research",
-    p_max_requests:5,
+    p_max_requests:PUBLIC_RESEARCH_USER_HOURLY_LIMIT,
     p_window_minutes:60,
   });
   if(quotaError || typeof allowed!=="boolean")
@@ -62,10 +61,10 @@ Deno.serve(async(req:Request)=>{
       redirect:"error",signal:AbortSignal.timeout(9000),
     });
   }catch{return json({ok:false,error:"research_provider_timeout"},503);}
-  if(response.status===429)return json({ok:false,error:"research_provider_rate_limited"},429);
-  if(response.status===401||response.status===403)
-    return json({ok:false,error:"research_provider_unavailable"},503);
-  if(!response.ok)return json({ok:false,error:"research_provider_error"},503);
+  if(!response.ok){
+    const failure=providerResearchError(response.status);
+    return json({ok:false,error:failure.error},failure.http);
+  }
   let raw:unknown;
   try{raw=await response.json();}catch{return json({ok:false,error:"research_provider_invalid_response"},502);}
   const sources=normalizeBraveWeb(raw);
