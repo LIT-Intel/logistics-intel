@@ -99,6 +99,8 @@ export interface CompanyProfileWorkspaceProps {
   onSwitchTab?: (tabId: string) => void; // page-level tab ids ("lanes", "history", "contacts", "supply")
   /** Rehomed Supply-Chain cards: rendered above the Overview widgets. */
   overviewTopSlot?: ReactNode;
+  /** Port identity and activity card: must be visible above the Trade Lanes charts. */
+  lanesTopSlot?: ReactNode;
   /** Rehomed Supply-Chain cards: rendered below the Trade Lanes tab. */
   lanesExtras?: ReactNode;
   /** Enables the Share button in the fullscreen map open view. */
@@ -115,6 +117,7 @@ export function CompanyProfileWorkspace({
   refreshedNote,
   onSwitchTab,
   overviewTopSlot,
+  lanesTopSlot,
   lanesExtras,
   shareCompany,
 }: CompanyProfileWorkspaceProps) {
@@ -206,6 +209,7 @@ export function CompanyProfileWorkspace({
           )}
           {tab === "lanes" && lanesView && (
             <>
+              {lanesTopSlot}
               <TradeLanesTab view={view} lanesView={lanesView} hqLabel={meta?.hq ?? undefined} />
               {lanesExtras}
             </>
