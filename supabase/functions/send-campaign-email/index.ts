@@ -26,6 +26,7 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.8";
 import { applyMergeVars, buildMergeContext } from "../_shared/merge-vars.ts";
 import { canSendNow, computeDailyCap } from "../_shared/outreach-throttle.ts";
+import { isCampaignDispatchable } from "../_shared/campaign_dispatch_gate.ts";
 import { verifyCronAuth } from "../_shared/cron_auth.ts";
 import { createLogger, requestId } from "../_shared/logger.ts";
 import { applyStepSchedule } from "../_shared/step_schedule.ts";
@@ -390,10 +391,8 @@ serve(async (req) => {
     }
     const permitted = new Set(
       (campRows ?? [])
-        .filter((c: { status?:string|null; is_sample?:boolean|null; metrics?:Record<string,unknown>|null }) =>
-          c.status === "active" &&
-          c.is_sample !== true &&
-          (c.metrics as Record<string,unknown>|null)?.internal_agent !== "harvey")
+        .filter((c: { id:string; status?:string|null; is_sample?:boolean|null; metrics?:Record<string,unknown>|null }) =>
+          isCampaignDispatchable(c))
         .map((c: { id:string }) => c.id),
     );
     const filtered = recipients.length;
