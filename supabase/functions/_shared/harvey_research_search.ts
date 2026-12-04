@@ -34,7 +34,7 @@ export async function executeHarveyResearchSearch(userClient: any, question: unk
   if (!directory.ok && directory.error === "unsupported_forwarder_query") {
     const plan=await planGeneralResearch(question,previousQuestion);
     if(plan) {
-      const tool=selectCompanyTool(plan);
+      const tool=selectCompanyTool(plan,question);
       if(tool) return await executeDirectoryCompanySearch(userClient,tool);
       return {
         ok:true,version:"harvey_research_search_v2",mode:"planning_only",
