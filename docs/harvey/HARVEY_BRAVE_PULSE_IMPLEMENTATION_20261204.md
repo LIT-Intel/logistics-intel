@@ -103,3 +103,10 @@ Existing browser-side direct readers mean a simple revoke or stricter RLS change
 - `harvey_shipment_gate.ts` now requires an active org membership, a subscription with status `active` or `trialing`, a matching organization where `organization_id` is set, unexpired explicit date bounds, the exact feature-key entitlement and an enabled rollout flag. It fails closed on billing lookup errors and unknown statuses.
 - Tests cover expired/cancelled subscriptions, mismatched organizations, expired trials, missing billing rows and query failures. No billing data or subscription statuses were changed.
 - **Before activation:** validate legacy user-level vs org-level subscription ownership for invited team seats; some existing subscriptions have a null organization_id. A strict user-row billing gate may deny legitimate team members until the tenant-scoped billing model is verified. Maintain the feature disabled during that review.
+
+## Port identity registry validation and stronger CI
+- Discovered the existing `lit_ports` and `lit_port_aliases` reference schema (migration `20261204152711_lit_port_identity_v2.sql`), with 2 explicitly source-attributed UN/LOCODE entries in the live registry at audit time.
+- Added `verifiedPortCodes` to source-quality logic. A code is marked `verified_registry_code` ONLY after a read of `lit_ports` confirms exact code and `verified_source='UN/LOCODE'`. Outages fail closed to unverified. Missing or merely well-formed codes are not considered verified.
+- Applied this verification to both historical company port aggregates and dated-BOL destination evidence; raw source labels are retained, not overwritten.
+- Strengthened CI to typecheck `harvey-copilot/index.ts`. This uncovered three source TypeScript errors (a `count` type narrowed to never and optional forwarder plan); fixed with an explicit null result count and guarded plan.
+- Scope limitation: only the two reference entries can currently be marked verified; a complete independently sourced port code registry and mapping review remain required before comprehensive port coverage claims.
