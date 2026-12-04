@@ -46,16 +46,10 @@ import ContactsTable from "./components/ContactsTable";
 import CCDrawer from "./components/CCDrawer";
 import BulkBar, { downloadCsv, rowsToCsv } from "./components/BulkBar";
 import SampleDataBanner from "./components/SampleDataBanner";
-import { seedSampleData } from "@/api/sampleData";
 
 const F_DISPLAY = "'Space Grotesk',sans-serif";
 const F_BODY = "'DM Sans',system-ui,sans-serif";
 
-// Onboarding sample-data auto-seed: fire once per browser session. The
-// module-level flag guards a single tab; the sessionStorage key survives HMR /
-// remounts and coordinates across tabs so we never double-invoke the edge fn.
-const SEED_SESSION_KEY = "lit-sample-seed-tried";
-let sampleSeedTried = false;
 const F_MONO = "'JetBrains Mono',monospace";
 const EASE = "cubic-bezier(0.16,1,0.3,1)";
 const CARD: CSSProperties = {
