@@ -9,6 +9,8 @@ import {
 import { callLlm, resolveLlmModel } from "../_shared/llm.ts";
 import { executeForwarderDirectorySearch } from "../_shared/harvey_forwarder_search.ts";
 import { executeHarveyResearchSearch } from "../_shared/harvey_research_search.ts";
+import { executeDatedShipmentEvidence } from "../_shared/harvey_dated_shipments.ts";
+import { resolveHarveyShipmentGate } from "../_shared/harvey_shipment_gate.ts";
 
 const FN = "harvey-copilot";
 const FLAG = "harvey_contextual_copilot";
@@ -26,7 +28,8 @@ const ALLOWED_CTA_ROUTES = [
 type ConversationTurn = { role: "user" | "assistant"; content: string };
 
 type Body = {
-  action?: "context" | "handoff" | "ask" | "search_forwarders" | "research_search";
+  action?: "context" | "handoff" | "ask" | "search_forwarders" | "research_search" | "shipment_evidence";
+  shipment_query?: { companyKey?: unknown; from?: unknown; toExclusive?: unknown; limit?: unknown } | null;
   company_id?: string | null;
   source_company_key?: string | null;
   company_name?: string | null;
@@ -420,8 +423,26 @@ Deno.serve(async (req: Request) => {
 
   let body: Body;
   try { body = await req.json(); } catch { return json({ ok: false, error: "invalid_json", request_id: rid }, 400); }
-  if (body.action && body.action !== "context" && body.action !== "handoff" && body.action !== "ask" && body.action !== "search_forwarders" && body.action !== "research_search") {
+  if (body.action && body.action !== "context" && body.action !== "handoff" && body.action !== "ask" && body.action !== "search_forwarders" && body.action !== "research_search" && body.action !== "shipment_evidence") {
     return json({ ok: false, error: "invalid_action", request_id: rid }, 400);
+  }
+  if (body.action === "shipment_evidence") {
+    // Strictly manual typed research action, not auto-selected by an LLM.
+    // No database query is allowed before server-side plan + flag verification.
+    const gate = await resolveHarveyShipmentGate(auth.admin, auth.user.id, orgId);
+    if (!gate.activeOrg || !gate.entitled || !gate.featureEnabled)
+      return json({ ok: false, error: "shipment_evidence_not_authorized", request_id: rid }, 403);
+    const q = body.shipment_query;
+    if (!q || typeof q.companyKey !== "string" || typeof q.from !== "string" ||
+        typeof q.toExclusive !== "string" ||
+        (q.limit !== undefined && (typeof q.limit !== "number" || !Number.isInteger(q.limit))))
+      return json({ ok: false, error: "invalid_shipment_query", request_id: rid }, 422);
+    const result = await executeDatedShipmentEvidence(auth.userClient, {
+      companyKey: q.companyKey, from: q.from, toExclusive: q.toExclusive,
+      limit: q.limit as number | undefined,
+    }, gate);
+    return json({ ...result, request_id: rid },
+      result.ok ? 200 : result.error === "shipment_evidence_query_failed" ? 503 : 422);
   }
   if (body.action === "research_search") {
     const previousQuestion = Array.isArray(body.history) ? [...body.history].reverse().find(turn=>turn?.role==="user" && typeof turn.content==="string")?.content : undefined;
