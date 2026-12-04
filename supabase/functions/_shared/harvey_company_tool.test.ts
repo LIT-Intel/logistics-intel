@@ -20,6 +20,13 @@ Deno.test("does not turn TEU, port, ocean or air questions into unverified direc
   check(selectCompanyTool({...base,...modified} as ResearchPlan)===null,"unsafe source substitution");
  }
 });
+Deno.test("rejects model-omitted freight constraints from original question",()=>{
+ for(const q of ["Find Georgia companies importing 25 TEU","Which companies ship via Los Angeles port?","Show Georgia freight forwarders","List 10 air cargo shippers"]){
+  check(selectCompanyTool(base,q)===null,"unsupported freight constraint was downgraded: "+q);
+ }
+ check(selectCompanyTool(base,"Companies located in Georgia")!==null,"legitimate directory query rejected");
+ check(selectCompanyTool(base,"Find companies in Georgia country")===null,"ambiguous Georgia country");
+});
 Deno.test("only company or verified state filters can call directory",()=>{
  check(selectCompanyTool(base)?.state==="Georgia","expected reviewed state");
  check(selectCompanyTool({...base,geography:"North America",company:null})===null,"broad geography cannot run");
@@ -42,6 +49,7 @@ Deno.test("bounded org-authorized directory result does not invent shipment tota
  const response=await executeDirectoryCompanySearch(client,selectCompanyTool(base)!);
  check(response.ok && response.returned===2,"real rows not reflected");
  check(response.result_count===null && response.result_set_id===null,"invented count or result_id");
+ check(response.rows?.[0]?.website==="https://example.com/","safe source link missing");
  check(!JSON.stringify(response).includes("verified_teu"),"unsupported freight metric");
  check(events.includes("from:lit_company_directory"),"unexpected source");
  check(events.includes("limit:26"),"missing hard result limit");
