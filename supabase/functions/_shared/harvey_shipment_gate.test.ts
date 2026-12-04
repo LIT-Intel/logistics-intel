@@ -1,11 +1,11 @@
 import {HARVEY_SHIPMENT_FEATURE,resolveHarveyShipmentGate} from "./harvey_shipment_gate.ts";
 const check=(ok:boolean,msg:string)=>{if(!ok)throw Error(msg)};
-const admin=(membership:any,ent:any,flag:any)=>{
+const admin=(membership:any,ent:any,flag:any,subscription:any={data:{status:"active",organization_id:"org-1",expires_at:null,trial_ends_at:null},error:null})=>{
  const calls:string[]=[];
  const mk=(response:any)=>({select(){return this},eq(k:string,v:string){calls.push(k+":"+v);return this},
    async maybeSingle(){return response}});
  return {calls,client:{
-   from(table:string){calls.push("table:"+table);return mk(table==="org_members"?membership:flag)},
+   from(table:string){calls.push("table:"+table);return mk(table==="org_members"?membership:table==="subscriptions"?subscription:flag)},
    rpc(name:string,args:any){calls.push("rpc:"+name);calls.push("args:"+JSON.stringify(args));return Promise.resolve(ent)},
  }};
 };
@@ -36,4 +36,23 @@ Deno.test("RPC errors fail closed",async()=>{
  const a=admin({data:{org_id:ORG},error:null},{data:null,error:{message:"failed"}},{data:{global_kill:false,rollout:100},error:null});
  const r=await resolveHarveyShipmentGate(a.client,ID,ORG);
  check(!r.entitled && !r.featureEnabled,"RPC failure granted access");
+});
+
+Deno.test("expired, cancelled, wrong-org and missing billing deny shipment access",async()=>{
+ const ent={data:{features:{[HARVEY_SHIPMENT_FEATURE]:true}},error:null};
+ const flag={data:{global_kill:false,rollout:100},error:null};
+ for(const sub of [
+  {data:null,error:null},
+  {data:{status:"expired",organization_id:ORG},error:null},
+  {data:{status:"cancelled",organization_id:ORG},error:null},
+  {data:{status:"active",organization_id:"another-org"},error:null},
+  {data:{status:"active",organization_id:ORG,expires_at:"2020-01-01T00:00:00Z"},error:null},
+  {data:{status:"trialing",organization_id:ORG,trial_ends_at:"2020-01-01T00:00:00Z"},error:null},
+  {data:null,error:{message:"billing service unavailable"}}
+ ]) {
+  const a=admin({data:{org_id:ORG},error:null},ent,flag,sub);
+  const r=await resolveHarveyShipmentGate(a.client,ID,ORG);
+  check(!r.activeOrg&&!r.entitled&&!r.featureEnabled,"non-current billing granted access");
+  check(!a.calls.includes("rpc:get_entitlements"),"bypassed billing check");
+ }
 });
