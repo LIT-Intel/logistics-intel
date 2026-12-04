@@ -2843,10 +2843,8 @@ function ProfilePanel({ rawId }: { rawId: string }) {
                   recentBols={((profile as any)?.recentBols ?? []) as any}
                 />
               }
-              lanesExtras={<>
-                <CompanyPortIntelligence companyKey={v2CompanyKey} />
-                <InlandFreightCard companyId={v2CompanyKey} />
-              </>}
+              lanesTopSlot={<CompanyPortIntelligence companyKey={v2CompanyKey} />}
+              lanesExtras={<InlandFreightCard companyId={v2CompanyKey} />}
               shareCompany={
                 v2CompanyKey ? { key: v2CompanyKey, uuid: bundle?.identity?.id ?? null } : null
               }
