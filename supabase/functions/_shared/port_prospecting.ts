@@ -16,7 +16,7 @@ function rows(body: any): any[] {
 function valueOf(row: any): string {
   return typeof row === "string" ? row : String(row?.entity ?? row?.key ?? row?.value ?? row?.name ?? "");
 }
-export async function loadPortOptions(request: IyRequest) {
+export async function loadPortOptions(request: IyRequest, knownNames?: Partial<Record<PortAlias,string[]>>) {
   const result = [];
   for (const id of ["USLAX", "USLGB"] as PortAlias[]) {
     const target = TARGETS[id];
@@ -30,7 +30,8 @@ export async function loadPortOptions(request: IyRequest) {
       const city = id === "USLAX" ? "los angeles" : "long beach";
       // Exact city + California only. A provider result for an inland,
       // foreign, or ambiguously named port must never appear as this port.
-      return normalized === city + " ca" || normalized === city + " california" || normalized === city + " calif";
+      const inRegistry = (knownNames?.[id] ?? []).some(alias => alias.toLowerCase() === name.toLowerCase());
+      return inRegistry || normalized === city + " ca" || normalized === city + " california" || normalized === city + " calif";
     });
     result.push({ id, label: target.label, candidates: [...new Set(candidates)] });
   }
