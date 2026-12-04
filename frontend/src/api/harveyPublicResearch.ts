@@ -38,8 +38,13 @@ export async function interpretHarveyQuestion(question:string, previousQuestion?
   if(error || !data)throw new Error("Harvey research is currently unavailable.");
   if(!data.ok) return data.clarification || "I can interpret that request, but a verified data tool is not available yet.";
   const text=[data.summary?.explanation,
-    ...(Array.isArray(data.rows)?data.rows.slice(0,15).map((r:Record<string,unknown>,i:number)=>
-      (i+1)+". "+String(r.company_name||"Unnamed company")+" — "+[r.city,r.state].filter(Boolean).join(", ")):[]),
+    ...(Array.isArray(data.rows)?data.rows.slice(0,15).map((r:Record<string,unknown>,i:number)=>{
+      const name=String(r.company_name||"Unnamed company").slice(0,120).replace(/[\\[\\]]/g,"");
+      const location=[r.city,r.state].filter(Boolean).join(", ");
+      const url=typeof r.website==="string" && r.website.startsWith("https://") ? r.website : null;
+      return (i+1)+". "+(url?"["+name+"]("+url+")":name)+" — "+location+
+        (r.source?" (directory source: "+String(r.source).slice(0,60)+")":"");
+    }):[]),
     ...(data.summary?.caveats??[]).slice(0,2).map((x:string)=>"Coverage: "+x),
     ...(data.suggestions??[]).slice(0,2).map((x:string)=>"Next: "+x),
   ].filter(Boolean).join("\n\n");
