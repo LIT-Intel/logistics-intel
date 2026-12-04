@@ -56,3 +56,26 @@ export async function verifiedPortCodes(
       r.verified_source==="UN/LOCODE").map((r:any)=>r.port_code));
   } catch {return new Set();}
 }
+
+/** A source code must match BOTH a verified registry entry and its provider alias. */
+export async function verifiedPortAliases(
+  userClient:any, provider:"importyeti"|"unified",
+  locations:Array<{code:unknown;name:unknown}>,
+):Promise<Set<string>> {
+  const pairs=locations.filter((r):r is {code:string;name:string}=>
+    typeof r.code==="string" && typeof r.name==="string" &&
+    Boolean(r.name.trim()) && /^[A-Z]{2}[A-Z0-9]{3}$/.test(r.code.trim().toUpperCase())
+  ).map(r=>({code:r.code.trim().toUpperCase(),name:r.name.trim().toLowerCase()}));
+  const codes=await verifiedPortCodes(userClient,pairs.map(r=>r.code));
+  if(!codes.size)return new Set();
+  try {
+    const {data,error}=await userClient.from("lit_port_aliases")
+      .select("port_code,alias_normalized,provider")
+      .eq("provider",provider).in("port_code",[...codes]);
+    if(error||!Array.isArray(data))return new Set();
+    const expected=new Set(pairs.filter(p=>codes.has(p.code)).map(p=>p.code+"|"+p.name));
+    return new Set(data.filter((r:any)=>r.provider===provider &&
+      expected.has(r.port_code+"|"+r.alias_normalized))
+      .map((r:any)=>r.port_code+"|"+r.alias_normalized));
+  }catch{return new Set();}
+}
