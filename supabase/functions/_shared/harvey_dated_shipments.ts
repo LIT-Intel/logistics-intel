@@ -1,4 +1,4 @@
-import { classifyMode, classifyPort, classifyTeu, verifiedPortCodes } from "./harvey_source_quality.ts";
+import { classifyMode, classifyPort, classifyTeu, verifiedPortAliases } from "./harvey_source_quality.ts";
 /**
  * Harvey 3.0: dated shipment evidence, staged adapter.
  * Not routed from harvey-copilot until the server verifies per-org entitlement.
@@ -46,7 +46,8 @@ export async function executeDatedShipmentEvidence(
     .limit(limit+1);
   if (error) return {ok:false,error:"shipment_evidence_query_failed"};
   const records = (data ?? []) as Record<string,unknown>[];
-  const knownCodes = await verifiedPortCodes(userClient,records.slice(0,limit).map(r=>r.destination_port_code));
+  const verifiedAliases = await verifiedPortAliases(userClient,"unified",
+    records.slice(0,limit).map(r=>({code:r.destination_port_code,name:r.destination_port})));
   const rows = records.slice(0,limit).filter(r =>
     r.company_id === input.companyKey && r.ingest_source === "snapshot" && typeof r.id === "string" &&
     typeof r.bol_date === "string" &&
@@ -61,7 +62,7 @@ export async function executeDatedShipmentEvidence(
     transport_mode_quality:classifyMode(r.transport_mode).status,
     origin_port_quality:classifyPort(r.origin_port).reason,
     destination_port_code:safe(r.destination_port_code,16),
-    destination_port_quality:knownCodes.has(String(r.destination_port_code ?? "").toUpperCase())
+    destination_port_quality:verifiedAliases.has(String(r.destination_port_code ?? "").toUpperCase()+"|"+String(r.destination_port ?? "").trim().toLowerCase())
       ? "verified_registry_code" : classifyPort(r.destination_port,r.destination_port_code).reason ?? "code_not_verified_in_registry",
     ingest_source:safe(r.ingest_source,100),
   }));
