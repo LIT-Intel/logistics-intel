@@ -446,7 +446,13 @@ Deno.serve(async (req: Request) => {
   }
   if (body.action === "research_search") {
     const previousQuestion = Array.isArray(body.history) ? [...body.history].reverse().find(turn=>turn?.role==="user" && typeof turn.content==="string")?.content : undefined;
-    const result = await executeHarveyResearchSearch(auth.userClient, body.question, previousQuestion?.slice(0,500));
+    const result = await executeHarveyResearchSearch(
+      auth.userClient, body.question, previousQuestion?.slice(0,500),
+      async () => {
+        const gate = await resolveHarveyShipmentGate(auth.admin, auth.user.id, orgId);
+        return gate.activeOrg && gate.entitled && gate.featureEnabled;
+      },
+    );
     return json({ ...result, request_id: rid }, result.ok ? 200 : result.error === "directory_query_failed" ? 503 : 422);
   }
   if(body.action==="search_forwarders"){
