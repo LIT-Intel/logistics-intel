@@ -667,13 +667,24 @@ export function computeView(ds: ShipmentDataset, st: ProfileState, A: ProfileAct
   const lanes = facet("lane", (k) => {
     const p = meta.lanePorts.get(k);
     return p && p.oPort ? p.oPort + " (source locality) → " + (p.dPort || "arrival port unverified") : "Origin locality unavailable → arrival port unverified";
-  }).map((l) => ({
-    ...l,
-    oc: meta.laneOc.get(l.key) ?? l.key.split("-")[0],
-    origin: meta.laneOrigin.get(l.key) ?? l.key,
-    oPort: meta.lanePorts.get(l.key)?.oPort ?? "",
-    dPort: meta.lanePorts.get(l.key)?.dPort ?? "",
-  }));
+  }).map((l) => {
+    const subset=cur.filter(r=>r.lane===l.key);
+    const observedPorts=[...new Set(subset.map(r=>r.entryPort).filter(Boolean))];
+    const allPortVerified=subset.length>0 && subset.every(r=>Boolean(r.entryPort));
+    const arrived=allPortVerified&&observedPorts.length===1 ? observedPorts[0] : "U.S. (arrival port unverified or mixed)";
+    const origins=[...new Set(subset.map(r=>r.originLocality).filter(Boolean))];
+    const locality=st.f.originLocality?.length===1 ? st.f.originLocality[0] : origins[0]??"";
+    const origin=meta.laneOrigin.get(l.key) ?? l.key;
+    return {
+      ...l,
+      label:origin+" → "+arrived,
+      sub:locality ? locality+" (supplier locality) → "+arrived : "Arrival port unverified",
+      oc: meta.laneOc.get(l.key) ?? l.key.split("-")[0],
+      origin,
+      oPort:locality,
+      dPort:allPortVerified&&observedPorts.length===1 ? observedPorts[0] : "",
+    };
+  });
   const carriers = facet("carrier", (k) => k);
   const originLocalities = facet("originLocality");
   const entryPorts = facet("entryPort");
@@ -941,11 +952,15 @@ export function computeLanes(ds: ShipmentDataset, st: ProfileState, A: ProfileAc
       const pc = p1 ? (val - p1) / p1 : null;
       const tone = deltaTone(pc);
       const active = sel.includes(laneId);
-      const ports = meta.lanePorts.get(laneId);
+      const observedPorts=[...new Set(rs.map(r=>r.entryPort).filter(Boolean))];
+      const fullyVerified=rs.length>0&&rs.every(r=>Boolean(r.entryPort));
+      const arrival=fullyVerified&&observedPorts.length===1?observedPorts[0]:"U.S. (arrival port unverified or mixed)";
+      const sourceLocality=st.f.originLocality?.length===1 ? st.f.originLocality[0]
+        : rs.find(r=>r.originLocality)?.originLocality??"";
       return {
         key: laneId,
-        label: meta.laneLabel.get(laneId) ?? laneId,
-        route: ports && ports.oPort ? ports.oPort + " (source locality) → " + (ports.dPort || "arrival port unverified") : "Origin locality unavailable → arrival port unverified",
+        label: (meta.laneOrigin.get(laneId)??laneId.split("-")[0]) + " → " + arrival,
+        route: sourceLocality ? sourceLocality + " (supplier locality) → " + arrival : "Source locality unavailable → " + arrival,
         oc: meta.laneOc.get(laneId) ?? laneId.split("-")[0],
         color: meta.laneColor.get(laneId) ?? PALETTE[0],
         val, valN: val, valFmt: fmtM(val), p1, p2,
