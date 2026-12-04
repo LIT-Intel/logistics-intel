@@ -374,29 +374,32 @@ serve(async (req) => {
 
   let recipients = (due ?? []) as Recipient[];
 
-  // ─── Exclude INTERNAL agent campaigns (e.g. Harvey) ──────────────────────
-  // Harvey runs his OWN dispatch engine (harvey-email-dispatch /
-  // harvey-linkedin-dispatch) with his own identity, in-body signature, caps
-  // and suppression. This customer sender must NEVER also send his campaigns —
-  // that double-sends and stamps the wrong (mailbox owner's) signature. His
-  // contacts normally carry status='harvey_active' (already excluded by the
-  // pending/queued filter above), but a stray pending/queued row must not leak,
-  // so skip by the campaign's metrics.internal_agent tag as well.
+  // ─── SERVER-SIDE sending safety: only active, real campaigns ───────────
+  // Previously only internal Harvey campaigns were excluded. That allowed
+  // recipients from PAUSED, DRAFT, ARCHIVED and SAMPLE campaigns to send if
+  // next_send_at was due. The browser's button state cannot be the gate.
   if (recipients.length) {
     const campIds = Array.from(new Set(recipients.map((r) => r.campaign_id)));
-    const { data: campRows } = await admin
+    const { data: campRows, error: campErr } = await admin
       .from("lit_campaigns")
-      .select("id, metrics")
+      .select("id, status, is_sample, metrics")
       .in("id", campIds);
-    const internal = new Set(
+    if (campErr) {
+      log.error("campaign_status_gate_failed", { code: campErr.code, err:campErr.message });
+      return json({ ok:false, error:"campaign_status_gate_failed" }, 503);
+    }
+    const permitted = new Set(
       (campRows ?? [])
-        .filter((c: { metrics?: Record<string, unknown> | null }) =>
-          (c.metrics as Record<string, unknown> | null)?.internal_agent === "harvey")
-        .map((c: { id: string }) => c.id),
+        .filter((c: { status?:string|null; is_sample?:boolean|null; metrics?:Record<string,unknown>|null }) =>
+          c.status === "active" &&
+          c.is_sample !== true &&
+          (c.metrics as Record<string,unknown>|null)?.internal_agent !== "harvey")
+        .map((c: { id:string }) => c.id),
     );
-    if (internal.size) {
-      recipients = recipients.filter((r) => !internal.has(r.campaign_id));
-      log.info("skipped_internal_campaigns", { campaigns: internal.size });
+    const filtered = recipients.length;
+    recipients = recipients.filter((r) => permitted.has(r.campaign_id));
+    if (filtered !== recipients.length) {
+      log.info("skipped_unapproved_campaigns", { recipients: filtered - recipients.length });
     }
   }
 
