@@ -99,6 +99,7 @@ import CDPTradeGraph from "@/components/company/CDPTradeGraph";
 import CompanySignalsStrip from "@/components/company/CompanySignalsStrip";
 import OrgSaveCollisionCard from "@/components/company/OrgSaveCollisionCard";
 import CDPDetailsPanel from "@/components/company/CDPDetailsPanel";
+import CompanyPortIntelligence from "@/components/company/CompanyPortIntelligence";
 import PulseCoachQuotaCard from "@/components/company/PulseCoachQuotaCard";
 import LockedAccountPreview from "@/components/company/LockedAccountPreview";
 // CDPSupplyChain retired from routing 2026-09-26 (handoff #2) — v2 tabs +
@@ -2842,6 +2843,7 @@ function ProfilePanel({ rawId }: { rawId: string }) {
                   recentBols={((profile as any)?.recentBols ?? []) as any}
                 />
               }
+              lanesTopSlot={<CompanyPortIntelligence companyKey={v2CompanyKey} />}
               lanesExtras={<InlandFreightCard companyId={v2CompanyKey} />}
               shareCompany={
                 v2CompanyKey ? { key: v2CompanyKey, uuid: bundle?.identity?.id ?? null } : null

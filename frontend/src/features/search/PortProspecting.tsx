@@ -13,7 +13,7 @@ const PORT_DETAILS: Record<Port["id"], { location: string; providerExample: stri
 };
 type Prospect = {
  sourceCompanyKey:string;companyName:string;website:string|null;countryCode:string|null;
- matchedDocuments:number;portActivity:{id:string;matchedDocuments:number}[];
+ matchedDocuments:number;portActivity:{id:string;portCode?:string;portName?:string;providerPortName?:string;matchedDocuments:number}[];
 };
 async function invoke(body: Record<string,unknown>) {
  const { data, error } = await supabase.functions.invoke("importyeti-proxy", { body });
@@ -23,6 +23,7 @@ async function invoke(body: Record<string,unknown>) {
 }
 export default function PortProspecting() {
  const [ports,setPorts]=useState<Port[]>(CANONICAL_PORTS);
+ const [portRegistry,setPortRegistry]=useState<Record<string,string>>({});
  const [providerStatus,setProviderStatus]=useState<"checking"|"verified"|"unavailable">("checking");
  const [selected,setSelected]=useState<Record<string,string>>({});
  const [active,setActive]=useState<string[]>(["USLAX","USLGB"]);
@@ -32,7 +33,12 @@ export default function PortProspecting() {
  const [page,setPage]=useState(1);
  const [meta,setMeta]=useState<any>(null);
  const [saved,setSaved]=useState<Record<string,boolean>>({});
- useEffect(()=>{let alive=true; invoke({action:"port_options"}).then(data=>{
+ useEffect(()=>{let alive=true;
+  supabase.from("lit_ports").select("port_code,display_name")
+    .in("port_code",["USLAX","USLGB"]).then(({data,error})=>{
+       if(alive && !error && data) setPortRegistry(Object.fromEntries(data.map(p=>[p.port_code,p.display_name])));
+    });
+  invoke({action:"port_options"}).then(data=>{
    if(!alive)return;
    setPorts(data.ports);setProviderStatus("verified");setSelected(Object.fromEntries(
      (data.ports as Port[]).filter(p=>p.candidates.length>0).map(p=>[p.id,p.candidates.find(c=>c.toLowerCase()=== (p.id==="USLAX"?"los angeles, ca":"long beach, ca")) ?? (p.candidates.length===1?p.candidates[0]:"")]).filter((x)=>Boolean(x[1]))
@@ -86,7 +92,7 @@ export default function PortProspecting() {
    {ports.map(port=><div key={port.id} className="rounded-lg border border-slate-200 p-3">
     <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
      <input type="checkbox" checked={active.includes(port.id)} onChange={e=>setActive(a=>e.target.checked?[...a,port.id]:a.filter(x=>x!==port.id))}/>
-     {port.label} <span className="text-xs font-normal text-slate-500">({port.id})</span>
+     {portRegistry[port.id] ?? port.label} <span className="text-xs font-normal text-slate-500">({port.id})</span>
     </label>
     <p className="mt-2 text-xs text-slate-500">{PORT_DETAILS[port.id].location}</p>
     <p className="mt-1 text-xs text-slate-500">Existing LIT port-lane label: <span className="font-medium text-slate-700">{PORT_DETAILS[port.id].providerExample}</span> (not yet confirmed against live IY API)</p>
@@ -117,7 +123,7 @@ export default function PortProspecting() {
     <tbody>{results.map(p=><tr className="border-b border-slate-100" key={p.sourceCompanyKey}>
      <td className="py-3"><div className="font-medium">{p.companyName}</div><div className="text-xs text-slate-500">{p.sourceCompanyKey}</div></td>
      <td className="font-semibold">{p.matchedDocuments.toLocaleString()}</td>
-     <td>{p.portActivity.map(a=><div className="text-xs" key={a.id}>{a.id}: {a.matchedDocuments.toLocaleString()}</div>)}</td>
+     <td>{p.portActivity.map(a=><div className="text-xs" key={a.id}>{a.portName ?? portRegistry[a.id] ?? a.id} ({a.portCode ?? a.id}): {a.matchedDocuments.toLocaleString()}</div>)}</td>
      <td><button type="button" disabled={!!saved[p.sourceCompanyKey]} onClick={()=>save(p)} className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs disabled:opacity-60"><BookmarkPlus className="h-3 w-3"/>{saved[p.sourceCompanyKey]?"Saved":"Save to CRM"}</button></td>
     </tr>)}</tbody>
   </table></div>}

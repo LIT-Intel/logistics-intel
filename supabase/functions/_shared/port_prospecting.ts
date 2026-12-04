@@ -16,7 +16,7 @@ function rows(body: any): any[] {
 function valueOf(row: any): string {
   return typeof row === "string" ? row : String(row?.entity ?? row?.key ?? row?.value ?? row?.name ?? "");
 }
-export async function loadPortOptions(request: IyRequest) {
+export async function loadPortOptions(request: IyRequest, knownNames?: Partial<Record<PortAlias,string[]>>) {
   const result = [];
   for (const id of ["USLAX", "USLGB"] as PortAlias[]) {
     const target = TARGETS[id];
@@ -30,7 +30,8 @@ export async function loadPortOptions(request: IyRequest) {
       const city = id === "USLAX" ? "los angeles" : "long beach";
       // Exact city + California only. A provider result for an inland,
       // foreign, or ambiguously named port must never appear as this port.
-      return normalized === city + " ca" || normalized === city + " california" || normalized === city + " calif";
+      const inRegistry = (knownNames?.[id] ?? []).some(alias => alias.toLowerCase() === name.toLowerCase());
+      return inRegistry || normalized === city + " ca" || normalized === city + " california" || normalized === city + " calif";
     });
     result.push({ id, label: target.label, candidates: [...new Set(candidates)] });
   }
@@ -110,7 +111,7 @@ export async function searchPortProspects(
       // An import record has one entry_port value, therefore counts from
       // distinct exact port filters are additive for the same company.
       existing.matchedDocuments += quantity;
-      existing.portActivity.push({ id: port.id, providerPortName: selected[port.id], matchedDocuments: quantity });
+      existing.portActivity.push({ id: port.id, portCode: port.id, portName: TARGETS[port.id as PortAlias].label, providerPortName: selected[port.id], matchedDocuments: quantity });
       map.set(identity, existing);
     }
   }
@@ -125,7 +126,7 @@ export async function searchPortProspects(
     page, pageSize,
     totalWithinFetchedWindow: qualified.length,
     exhaustive: perPort.every(p => typeof p.payload?.data?.totalCompanies === "number" && p.payload.data.totalCompanies <= p.items.length),
-    providerTotalByPort: perPort.map(p => ({ id:p.id, totalCompanies: p.payload?.data?.totalCompanies ?? null, scanned:p.items.length })),
+    providerTotalByPort: perPort.map(p => ({ id:p.id, portCode:p.id, portName:TARGETS[p.id].label, totalCompanies: p.payload?.data?.totalCompanies ?? null, scanned:p.items.length })),
     window: { startDate: start.toISOString().slice(0,10), endDate: updated },
     providerUpdatedAt: requestMeta?.providerUpdated ?? null,
     retrievedAt: new Date().toISOString(),
