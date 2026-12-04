@@ -131,6 +131,8 @@ export function TradeLanesOpenView(props: {
   const shareOpenRef = React.useRef(false);
   shareOpenRef.current = shareOpen;
   const [minShip, setMinShip] = React.useState<0 | 5 | 25 | 100>(0);
+  const [exactOrigin,setExactOrigin] = React.useState("");
+  const [exactArrival,setExactArrival] = React.useState("");
   const [playing, setPlaying] = React.useState(false);
   /** undefined = "not chosen yet" → defaults to the top lane. */
   const [selState, setSelState] = React.useState<string | null | undefined>(undefined);
@@ -228,15 +230,19 @@ export function TradeLanesOpenView(props: {
     };
   }, []);
 
+  const exactSourceOptions = React.useMemo(()=>[...new Set(ds.rows.filter(r=>r.mi>=m0&&r.mi<=m1).map(r=>r.originLocality).filter(Boolean))].sort(),[ds,m0,m1]);
+  const exactArrivalOptions = React.useMemo(()=>[...new Set(ds.rows.filter(r=>r.mi>=m0&&r.mi<=m1).map(r=>r.entryPort).filter(Boolean))].sort(),[ds,m0,m1]);
+  const exactFacets = React.useMemo(()=>({originLocality:exactOrigin?[exactOrigin]:[],entryPort:exactArrival?[exactArrival]:[]}),[exactOrigin,exactArrival]);
+
   // ---- derived data (all through computeView) ----------------------------
   const view = React.useMemo(
     () =>
       computeView(
         ds,
-        { m0, m1, preset: null, metric: effMetric, f: {}, trace: null, hover: null, pins: [], intro: false, disp: null },
+        { m0, m1, preset: null, metric: effMetric, f: exactFacets, trace: null, hover: null, pins: [], intro: false, disp: null },
         inertActions,
       ),
-    [ds, m0, m1, effMetric, inertActions],
+    [ds, m0, m1, effMetric, exactFacets, inertActions],
   );
 
   const laneCoverage = React.useMemo(() => {
@@ -277,7 +283,7 @@ export function TradeLanesOpenView(props: {
               m1,
               preset: null,
               metric: effMetric,
-              f: { lane: [sel] },
+              f: { lane: [sel], ...exactFacets },
               trace: null,
               hover: null,
               pins: [],
@@ -287,7 +293,7 @@ export function TradeLanesOpenView(props: {
             inertActions,
           )
         : null,
-    [ds, m0, m1, effMetric, sel, inertActions],
+    [ds, m0, m1, effMetric, sel, exactFacets, inertActions],
   );
 
   const slv: LaneItem | undefined = sel ? view.lanes.find((l) => l.key === sel) : undefined;
@@ -362,6 +368,7 @@ export function TradeLanesOpenView(props: {
         />
       </div>
 
+      {periodHasLanes && globeLanes.length===0 && <div className="absolute left-1/2 top-[34%] z-[300] max-w-[min(500px,80vw)] -translate-x-1/2 rounded-xl border border-white/20 bg-slate-950/90 p-5 text-center text-sm text-white">The source BOLs identify supplier cities and origin countries, but no verified arrival seaport. No ocean route is drawn. The Company Profile Trade Lanes tab contains separately labeled historical entry/exit port pairs with exact-port filtering.</div>}
       {!periodHasLanes && <div className="absolute inset-0 z-[450] flex items-center justify-center bg-[#0b192d] px-5 text-center text-white"><div className="max-w-lg rounded-2xl border border-white/20 bg-[#13243a] p-8"><h2 className="text-xl font-semibold">Historical route detail unavailable</h2><p className="mt-3 text-sm leading-6 text-slate-300">This period has reported shipment activity, but no verified origin-to-destination breakdown. Select another period to view available routes.</p></div></div>}
 
       {/* OVERLAY 1 — Toolbar */}
@@ -476,6 +483,25 @@ export function TradeLanesOpenView(props: {
                 </button>
               ))}
             </div>
+            <div className="mt-3 grid gap-2">
+              <label className="text-[11px] text-slate-300">Origin city / locality (exact)
+                <select aria-label="Filter fullscreen map by exact source locality" value={exactOrigin}
+                  onChange={e=>{setExactOrigin(e.target.value);setSelState(undefined);}}
+                  className="mt-1 block w-full rounded-md border border-white/20 bg-slate-900 p-1.5 text-xs text-white">
+                  <option value="">All source localities</option>
+                  {exactSourceOptions.map(v=><option key={v} value={v}>{v}</option>)}
+                </select>
+              </label>
+              <label className="text-[11px] text-slate-300">Verified arrival port (exact)
+                <select aria-label="Filter fullscreen map by exact arrival port" value={exactArrival}
+                  onChange={e=>{setExactArrival(e.target.value);setSelState(undefined);}}
+                  disabled={!exactArrivalOptions.length}
+                  className="mt-1 block w-full rounded-md border border-white/20 bg-slate-900 p-1.5 text-xs text-white disabled:opacity-50">
+                  <option value="">{exactArrivalOptions.length?"All verified arrival ports":"No verified arrival port in BOLs"}</option>
+                  {exactArrivalOptions.map(v=><option key={v} value={v}>{v}</option>)}
+                </select>
+              </label>
+            </div>
           </div>
           <div className="flex-1 overflow-y-auto overflow-x-hidden p-1.5">
             {lanesShown.map((l) => {
@@ -545,7 +571,7 @@ export function TradeLanesOpenView(props: {
           <div className="flex gap-3 border-t border-[rgba(255,255,255,0.08)] px-4 py-2.5 text-[11px] text-[#94a3b8]">
             <span className="flex items-center gap-1.5">
               <span className="h-[3px] w-[18px] rounded-[2px] bg-[#94a3b8]" />
-              Line weight = observed BOL share
+              Line weight = mapped, verified arrival BOL share
             </span>
             <span className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full border-2 border-white" />
@@ -611,7 +637,7 @@ export function TradeLanesOpenView(props: {
                     className="rounded px-1.5 py-[2px] text-white"
                     style={{ fontFamily: FONT_MONO, fontWeight: 600, fontSize: 11, background: "#0F172A" }}
                   >
-                    US
+                    {card.slv.dPort || "Port unverified"}
                   </span>
                   <span
                     className="truncate"
