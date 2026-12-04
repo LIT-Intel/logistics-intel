@@ -32,8 +32,8 @@ export async function resolveHarveyShipmentGate(
       const now = Date.now();
       const expires = sub.expires_at ? Date.parse(sub.expires_at) : null;
       if (expires !== null && (!Number.isFinite(expires) || expires <= now)) return false;
-      const trialEnd = status === "trialing" && sub.trial_ends_at
-        ? Date.parse(sub.trial_ends_at) : null;
+      if (status === "trialing" && !sub.trial_ends_at) return false;
+      const trialEnd = status === "trialing" ? Date.parse(sub.trial_ends_at) : null;
       if (trialEnd !== null && (!Number.isFinite(trialEnd) || trialEnd <= now)) return false;
       return true;
     };
