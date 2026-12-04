@@ -31,3 +31,12 @@ Status: implemented on PR #219, **not enabled in production**.
 
 ## Remaining release blockers
 Atomic per-org quota and commercial billing controls, TTL cache, validated API credentials in restricted test environment, and signed-in 401/403/429/provider E2E tests. Do not enable public research globally to substitute for this verification.
+
+## Atomic organization budget and TTL cache — prepared, not activated
+- Proposed SQL is staged in `scripts/security/harvey_brave_org_budget_PROPOSED.sql` and `scripts/security/harvey_brave_cache_PROPOSED.sql`. Neither script has been applied to Supabase.
+- Before a paid provider request, the Edge Function performs a 15-minute **org-scoped** cache lookup using a SHA-256 hash of the normalized question. Cache failure denies the request rather than silently bypassing cost protection.
+- On cache miss, it checks the existing user limiter (5/hour), then an atomic organization daily reservation (25/day). A missing RPC denies the request. Provider failures still consume the reservation, preventing unbounded retry costs.
+- After a successful search it attempts to save the sanitized public result to the org cache. Cache errors are logged without exposing source records or API credentials.
+- The SQL functions are service-role only and require a separate reviewed deployment, ownership check and concurrent-reservation acceptance tests.
+- Restricted signed-in tests must demonstrate cache hits make **zero** Brave requests and budget exhaustion returns 429 before any provider request.
+- The full user experience remains unavailable while the feature flag and frontend switch are off.
