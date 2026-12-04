@@ -4,6 +4,7 @@ on:
     paths:
       - "supabase/functions/_shared/harvey_brave_sources*"
       - "supabase/functions/_shared/harvey_intent_planner.ts"
+      - "supabase/functions/_shared/harvey_intent_planner.test.ts"
       - "supabase/functions/_shared/harvey_research_search.ts"
       - "supabase/functions/harvey-copilot/index.ts"
       - "supabase/functions/harvey-public-research/**"
@@ -29,8 +30,10 @@ jobs:
           deno-version: v2.x
       - name: Check normalized Brave research contract
         run: deno test --no-config supabase/functions/_shared/harvey_brave_sources.test.ts
-      - name: Typecheck Brave source parser
-        run: deno check --no-config supabase/functions/_shared/harvey_brave_sources.ts
+      - name: Validate generalized freight plans
+        run: deno test --no-config supabase/functions/_shared/harvey_intent_planner.test.ts
+      - name: Typecheck Brave research Edge Function
+        run: deno check --no-config supabase/functions/harvey-public-research/index.ts
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
