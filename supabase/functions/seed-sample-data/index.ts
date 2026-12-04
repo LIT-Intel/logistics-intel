@@ -62,7 +62,14 @@ Deno.serve(async (req) => {
   try {
     body = await req.json();
   } catch { /* default seed */ }
-  const action = body?.action === "clear" ? "clear" : "seed";
+  // Fail closed: historic clients used an empty POST to silently seed
+  // campaigns and other demo data when Command Center mounted.
+  // Sample creation now requires an explicit, affirmative operator action.
+  const action = body?.action === "clear" ? "clear" :
+    body?.action === "seed" && body?.confirmed === true ? "seed" : null;
+  if (!action) {
+    return json({ ok:false, error:"sample_seeding_requires_explicit_confirmation" }, 403);
+  }
 
   const sb = admin();
 
