@@ -148,7 +148,7 @@ export function LaneMap({
             className="mt-1.5 text-[18px] font-semibold leading-[1.3] text-[#0F172A]"
             style={{ fontFamily: FONT_DISPLAY }}
           >
-            {hasGeo ? `${view.story.topLane} accounts for ${view.story.topShare} of observed BOL activity` : "Trade-lane breakdown unavailable for this period"}
+            {hasGeo ? `${view.lanes[0]?.origin ?? "Top country"} → U.S. accounts for ${view.story.topShare} of observed origin-country BOL activity` : "Trade-lane breakdown unavailable for this period"}
           </div>
         </div>
         <div className="flex-1 overflow-auto p-1.5">
