@@ -1,4 +1,5 @@
 import { executeForwarderDirectorySearch } from "./harvey_forwarder_search.ts";
+import { planGeneralResearch } from "./harvey_intent_planner.ts";
 
 /**
  * First evidence-backed Harvey research result contract.
@@ -24,11 +25,28 @@ function buildGroundedNarrative(rows: Array<{company_name?: string | null; verti
   return `I found ${count} companies${location} whose historical directory records reference ${provider}. ${segment} ${limit} These associations are not proof that the company currently uses this provider, or of specific lanes or shipment volumes. I'd start by opening the profiles of companies in the sectors most relevant to your sales targets, then verify their shipment records and decision makers before prioritizing outreach.`;
 }
 
-export async function executeHarveyResearchSearch(userClient: any, question: unknown) {
+export async function executeHarveyResearchSearch(userClient: any, question: unknown, previousQuestion?:string) {
   if (typeof question !== "string" || !question.trim() || question.length > 1500) {
     return { ok: false, error: "invalid_question", clarification: "Enter a research question of up to 1,500 characters." };
   }
   const directory = await executeForwarderDirectorySearch(userClient, question);
+  if (!directory.ok && directory.error === "unsupported_forwarder_query") {
+    const plan=await planGeneralResearch(question,previousQuestion);
+    if(plan) {
+      return {
+        ok:true,version:"harvey_research_search_v2",mode:"planning_only",
+        plan,result_set_id:null,result_count:null,returned:0,rows:[],next_cursor:null,
+        summary:{
+          title:"What Harvey understood",
+          explanation:plan.explanation,
+          caveats:["No freight, contact or public-web data tool was executed for this question.",
+            "Interpretation is not verification. No result ranking or shipment count is available."],
+        },
+        evidence:null,suggestions:[plan.next_question],
+        read_only:true,crm_actions_executed:false,
+      };
+    }
+  }
   if (!directory.ok) {
     return {
       ok: false,
