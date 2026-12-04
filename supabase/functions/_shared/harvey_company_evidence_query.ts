@@ -22,6 +22,6 @@ export function parseCompanyEvidenceQuery(raw:unknown):CompanyEvidenceQuery|null
  if(typeof orgId!=="string"||!uuid.test(orgId))return null;
  if(typeof companyKey!=="string"||!slug.test(companyKey))return null;
  if(typeof limit!=="number"||!Number.isInteger(limit)||limit<1||limit>50)return null;
- if(typeof offset!=="number"||!Number.isInteger(offset)||offset<0||offset>1000)return null;
+ if(typeof offset!=="number"||!Number.isInteger(offset)||offset<0||offset>10000)return null;
  return {kind,orgId,companyKey,limit,offset};
 }
