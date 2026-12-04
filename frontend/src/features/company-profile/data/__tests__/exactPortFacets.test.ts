@@ -1,4 +1,5 @@
-import {describe,it,expect} from "vitest";
+import {describe,it,expect,vi} from "vitest";
+vi.mock("@/components/LaneMap",()=>({default:()=>null}));
 import {normalizeUnifiedShipments} from "../normalizeShipments";
 import {computeView,match} from "../selectors";
 import {toGlobeLanes} from "../../components/overview/LaneMap";
