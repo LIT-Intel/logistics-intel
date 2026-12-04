@@ -18,22 +18,36 @@ export async function resolveHarveyShipmentGate(
       .select("org_id").eq("org_id",orgId).eq("user_id",userId)
       .eq("status","active").maybeSingle();
     if (membership.error || !membership.data) return {...DENIED};
-    // The canonical get_entitlements RPC returns plan features even when billing
-    // is expired; require a live subscription independently.
-    const billing = await admin.from("subscriptions")
+    // Billing can be keyed to a legacy user subscription or an organization.
+    // Only a verified active org member can use the org's subscription.
+    const userSub = await admin.from("subscriptions")
       .select("status,organization_id,expires_at,trial_ends_at")
       .eq("user_id",userId).maybeSingle();
-    if (billing.error || !billing.data) return {...DENIED};
-    const sub = billing.data;
-    const status = String(sub.status ?? "").toLowerCase();
-    if (status !== "active" && status !== "trialing") return {...DENIED};
-    if (sub.organization_id && sub.organization_id !== orgId) return {...DENIED};
-    const now = Date.now();
-    const expiration = sub.expires_at ? Date.parse(sub.expires_at) : null;
-    if (expiration !== null && (!Number.isFinite(expiration) || expiration <= now)) return {...DENIED};
-    if (status === "trialing" && sub.trial_ends_at &&
-        (!Number.isFinite(Date.parse(sub.trial_ends_at)) || Date.parse(sub.trial_ends_at) <= now))
-      return {...DENIED};
+    if (userSub.error) return {...DENIED};
+    const isCurrent = (sub:any) => {
+      if (!sub) return false;
+      const status = String(sub.status ?? "").toLowerCase();
+      if (status !== "active" && status !== "trialing") return false;
+      if (sub.organization_id && sub.organization_id !== orgId) return false;
+      const now = Date.now();
+      const expires = sub.expires_at ? Date.parse(sub.expires_at) : null;
+      if (expires !== null && (!Number.isFinite(expires) || expires <= now)) return false;
+      const trialEnd = status === "trialing" && sub.trial_ends_at
+        ? Date.parse(sub.trial_ends_at) : null;
+      if (trialEnd !== null && (!Number.isFinite(trialEnd) || trialEnd <= now)) return false;
+      return true;
+    };
+    let billingActive = isCurrent(userSub.data);
+    if (!billingActive) {
+      // Team seats: only match subscriptions explicitly scoped to THIS org.
+      // Never allow an arbitrary user's subscription to authorize another org.
+      const orgSubs = await admin.from("subscriptions")
+        .select("status,organization_id,expires_at,trial_ends_at")
+        .eq("organization_id",orgId).in("status",["active","trialing"]).limit(10);
+      if (orgSubs.error || !Array.isArray(orgSubs.data)) return {...DENIED};
+      billingActive = orgSubs.data.some(isCurrent);
+    }
+    if (!billingActive) return {...DENIED};
     const [ent,flag] = await Promise.all([
       admin.rpc("get_entitlements",{p_org_id:orgId,p_user_id:userId}),
       admin.from("lit_feature_flags").select("global_kill,rollout")
