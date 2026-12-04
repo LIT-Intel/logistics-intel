@@ -52,6 +52,17 @@ Deno.serve(async(req:Request)=>{
   if(quotaError || typeof allowed!=="boolean")
     return json({ok:false,error:"public_research_limit_unavailable"},503);
   if(!allowed)return json({ok:false,error:"public_research_rate_limited"},429);
+  // Organization-wide paid lookup budget: the RPC performs an atomic
+  // INSERT ... ON CONFLICT UPDATE with a restrictive WHERE clause.
+  // Until its reviewed migration is applied, an unknown RPC fails closed.
+  const {data:orgAllowed,error:orgQuotaError}=await auth.admin.rpc(
+    "lit_reserve_harvey_brave_org_budget",{
+      p_org_id:member.org_id,p_user_id:auth.user.id,p_daily_cap:25,
+    });
+  if(orgQuotaError || typeof orgAllowed!=="boolean")
+    return json({ok:false,error:"public_research_limit_unavailable"},503);
+  if(!orgAllowed)
+    return json({ok:false,error:"public_research_rate_limited"},429);
   const params=new URLSearchParams({q:question,count:"6",search_lang:"en",country:"us"});
   let response:Response;
   try{
