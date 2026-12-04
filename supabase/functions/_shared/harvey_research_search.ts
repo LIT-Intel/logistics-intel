@@ -1,7 +1,7 @@
 import { executeForwarderDirectorySearch } from "./harvey_forwarder_search.ts";
 import { planGeneralResearch } from "./harvey_intent_planner.ts";
 import { selectCompanyTool, executeDirectoryCompanySearch } from "./harvey_company_tool.ts";
-import { selectHistoricalPortTool, executeHistoricalPortTool } from "./harvey_historical_port_tool.ts";
+import { selectHistoricalPortTool, executeAuthorizedHistoricalPortTool } from "./harvey_historical_port_tool.ts";
 
 /**
  * First evidence-backed Harvey research result contract.
