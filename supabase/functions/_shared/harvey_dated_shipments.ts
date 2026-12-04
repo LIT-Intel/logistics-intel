@@ -1,4 +1,4 @@
-import { classifyMode, classifyPort, classifyTeu } from "./harvey_source_quality.ts";
+import { classifyMode, classifyPort, classifyTeu, verifiedPortCodes } from "./harvey_source_quality.ts";
 /**
  * Harvey 3.0: dated shipment evidence, staged adapter.
  * Not routed from harvey-copilot until the server verifies per-org entitlement.
@@ -35,7 +35,7 @@ export async function executeDatedShipmentEvidence(
   if (!validateDatedShipmentRequest(input,today)) return {ok:false,error:"invalid_shipment_query"};
   const limit = input.limit ?? 25;
   const {data,error} = await userClient.from("lit_unified_shipments")
-    .select("id,company_id,bol_number,bol_date,origin_port,destination_port,teu,transport_mode,ingest_source")
+    .select("id,company_id,bol_number,bol_date,origin_port,destination_port,destination_port_code,teu,transport_mode,ingest_source")
     .eq("company_id",input.companyKey)
     // Deep-history ingestion currently maps arrival_date into bol_date.
     // Exclude those records until upstream event-date provenance is corrected.
@@ -46,6 +46,7 @@ export async function executeDatedShipmentEvidence(
     .limit(limit+1);
   if (error) return {ok:false,error:"shipment_evidence_query_failed"};
   const records = (data ?? []) as Record<string,unknown>[];
+  const knownCodes = await verifiedPortCodes(userClient,records.slice(0,limit).map(r=>r.destination_port_code));
   const rows = records.slice(0,limit).filter(r =>
     r.company_id === input.companyKey && r.ingest_source === "snapshot" && typeof r.id === "string" &&
     typeof r.bol_date === "string" &&
@@ -59,7 +60,9 @@ export async function executeDatedShipmentEvidence(
     transport_mode:safe(r.transport_mode,40),
     transport_mode_quality:classifyMode(r.transport_mode).status,
     origin_port_quality:classifyPort(r.origin_port).reason,
-    destination_port_quality:classifyPort(r.destination_port).reason,
+    destination_port_code:safe(r.destination_port_code,16),
+    destination_port_quality:knownCodes.has(String(r.destination_port_code ?? "").toUpperCase())
+      ? "verified_registry_code" : classifyPort(r.destination_port,r.destination_port_code).reason ?? "code_not_verified_in_registry",
     ingest_source:safe(r.ingest_source,100),
   }));
   return {
@@ -82,6 +85,6 @@ export async function executeDatedShipmentEvidence(
       included_ingest_sources:["snapshot"],excluded_ingest_sources:["history"],
       quality_counts:{missing_teu:rows.filter(r=>r.teu_quality==="missing").length,
         missing_mode:rows.filter(r=>r.transport_mode_quality==="missing").length,
-        unverified_destination_port:rows.filter(r=>r.destination_port_quality!==null).length}},
+        unverified_destination_port:rows.filter(r=>r.destination_port_quality!=="verified_registry_code").length}},
   };
 }
