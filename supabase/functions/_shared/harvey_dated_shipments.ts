@@ -1,3 +1,4 @@
+import { classifyMode, classifyPort, classifyTeu } from "./harvey_source_quality.ts";
 /**
  * Harvey 3.0: dated shipment evidence, staged adapter.
  * Not routed from harvey-copilot until the server verifies per-org entitlement.
@@ -10,11 +11,6 @@ export type ShipmentAccess = { activeOrg: boolean; entitled: boolean; featureEna
 const iso = /^\d{4}-\d{2}-\d{2}$/;
 const safe = (x: unknown, max = 160): string | null =>
   typeof x === "string" && x.trim() ? x.trim().slice(0, max) : null;
-const finiteNonnegative = (x: unknown): number | null => {
-  if (x === null || x === undefined || x === "") return null;
-  const n = Number(x);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-};
 export function validateDatedShipmentRequest(input: DatedShipmentRequest, today = new Date()): boolean {
   if (!input || typeof input.companyKey !== "string" ||
       !/^[a-z0-9][a-z0-9-]{1,119}$/.test(input.companyKey)) return false;
@@ -55,8 +51,12 @@ export async function executeDatedShipmentEvidence(
     source_record_id:safe(r.id,80), bol_number:safe(r.bol_number,120),
     bol_date:safe(r.bol_date,40),origin_port:safe(r.origin_port),
     destination_port:safe(r.destination_port),
-    reported_teu:finiteNonnegative(r.teu),
+    reported_teu:classifyTeu(r.teu).value,
+    teu_quality:classifyTeu(r.teu).status,
     transport_mode:safe(r.transport_mode,40),
+    transport_mode_quality:classifyMode(r.transport_mode).status,
+    origin_port_quality:classifyPort(r.origin_port).reason,
+    destination_port_quality:classifyPort(r.destination_port).reason,
     ingest_source:safe(r.ingest_source,100),
   }));
   return {
@@ -70,10 +70,14 @@ export async function executeDatedShipmentEvidence(
       caveats:["BOL date is the source event date, not necessarily delivery or arrival date.",
       "Reported TEU is retained per source row only; null is unknown, not zero.",
       "No overall shipment count or TEU ranking is inferred from a limited page.",
-      "Transport mode and port fields are shown only when present in the source."]
+      "Transport mode and port fields are shown only when present in the source.",
+      "Port labels without validated codes are unverified; countries are not ports."]
     },
     evidence:{dataset:"lit_unified_shipments",source_date_field:"bol_date",
       period_start:input.from,period_end_exclusive:input.toExclusive,
-      company_key:input.companyKey,quality_status:"source_rows_not_independently_verified"},
+      company_key:input.companyKey,quality_status:"source_rows_not_independently_verified",
+      quality_counts:{missing_teu:rows.filter(r=>r.teu_quality==="missing").length,
+        missing_mode:rows.filter(r=>r.transport_mode_quality==="missing").length,
+        unverified_destination_port:rows.filter(r=>r.destination_port_quality!==null).length}},
   };
 }
