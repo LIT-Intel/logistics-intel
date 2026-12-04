@@ -88,3 +88,12 @@
 - Harvey's `harvey_dated_shipments.ts` now hard-filters `ingest_source='snapshot'` at query time and defensively checks that source in returned rows. History is explicitly listed as excluded evidence. This is a bounded safety correction; it does not rewrite any stored shipment dates or retroactively repair source data.
 - Added regression coverage to prevent deep-history arrivals from appearing as BOL records. Direct live signed-in tests and provenance repair are still release blockers.
 - Further work: identify distinct upstream issue/departure/arrival dates, persist accurate date semantics in a reviewed migration, backfill from original source with audit fields, and compare before enabling history for Harvey.
+
+## Direct Data API access migration dependencies (release blocker)
+Existing browser-side direct readers mean a simple revoke or stricter RLS change would break customer pages:
+- `frontend/src/features/company-profile/data/useCompanyShipments.ts` reads `lit_unified_shipments` directly and paginates records.
+- `frontend/src/components/company/AccountDossierV2.tsx` reads `lit_unified_shipments` directly.
+- `frontend/src/features/company-profile/data/useHistoricalPortRows.ts` and `frontend/src/api/portLanes.ts` read `lit_company_port_lanes` through the browser client.
+- Server ingestion, tracking, history and RFP functions also depend on these tables, but have separate service credentials and access paths.
+- The migration `20261204170000_port_lanes_authenticated_select.sql` intentionally grants authenticated SELECT so existing Company Profile Port Activity works; removing it requires replacing direct browser readers first.
+**Required release sequence:** (1) add server-side tenant/plan-gated, bounded company shipment and port read endpoints; (2) migrate all direct frontend readers to endpoints; (3) test Free/Growth/Scale/Enterprise plus CRM add-on cases, pagination and maps; (4) revoke excessive direct grants and replace permissive authenticated SELECT policies with appropriate restricted access; (5) retest signed-in and service-role ingestion. None of these irreversible production permission changes are staged for activation yet.
