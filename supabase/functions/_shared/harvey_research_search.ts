@@ -1,6 +1,7 @@
 import { executeForwarderDirectorySearch } from "./harvey_forwarder_search.ts";
 import { planGeneralResearch } from "./harvey_intent_planner.ts";
 import { selectCompanyTool, executeDirectoryCompanySearch } from "./harvey_company_tool.ts";
+import { selectHistoricalPortTool, executeHistoricalPortTool } from "./harvey_historical_port_tool.ts";
 
 /**
  * First evidence-backed Harvey research result contract.
@@ -34,6 +35,8 @@ export async function executeHarveyResearchSearch(userClient: any, question: unk
   if (!directory.ok && directory.error === "unsupported_forwarder_query") {
     const plan=await planGeneralResearch(question,previousQuestion);
     if(plan) {
+      const portTool=selectHistoricalPortTool(plan,question);
+      if(portTool)return await executeHistoricalPortTool(userClient,portTool);
       const tool=selectCompanyTool(plan,question);
       if(tool) return await executeDirectoryCompanySearch(userClient,tool);
       return {
