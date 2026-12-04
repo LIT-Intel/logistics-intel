@@ -1,3 +1,4 @@
+import { classifyPort, classifyTeu } from "./harvey_source_quality.ts";
 import type {ResearchPlan} from "./harvey_intent_planner.ts";
 
 export type HistoricalPortToolPlan={
@@ -37,8 +38,10 @@ export async function executeHistoricalPortTool(userClient:any,plan:HistoricalPo
   const rows=records.slice(0,plan.limit).filter(r=>r.exit_port&&r.entry_port).map(r=>({
     exit_port:t(r.exit_port),exit_port_country:t(r.exit_port_country),
     entry_port:t(r.entry_port),entry_port_code:t(r.entry_port_code,16),
+    entry_port_quality:classifyPort(r.entry_port,r.entry_port_code).reason,
     historical_recorded_shipments:Number.isFinite(Number(r.shipments))?Number(r.shipments):null,
-    historical_reported_teu:r.teu!=null&&Number.isFinite(Number(r.teu))?Number(r.teu):null,
+    historical_reported_teu:classifyTeu(r.teu).value,
+    historical_teu_quality:classifyTeu(r.teu).status,
     source_refreshed_at:t(r.updated_at,60),
   }));
   return {
@@ -54,12 +57,15 @@ export async function executeHistoricalPortTool(userClient:any,plan:HistoricalPo
         "The source does not provide a verified time window for these port-pair aggregates.",
         "Historical company-wide port totals cannot be attributed to specific recent BOLs.",
         "Source refresh time, where available, is not a shipment arrival date.",
+        "An unlabeled port code cannot be inferred from the name alone.",
       ],
     },
     evidence:{dataset:"lit_company_port_lanes",
       source_fields:["company_id","exit_port","exit_port_country","entry_port","entry_port_code","shipments","teu","updated_at"],
       metric_scope:"historical_company_port_pair_aggregate",reporting_window:null,
-      quality_status:"historical_source_aggregate"},
+      quality_status:"historical_source_aggregate",
+      port_code_coverage:{with_verified_code:rows.filter(r=>r.entry_port_quality===null).length,
+        without_verified_code:rows.filter(r=>r.entry_port_quality!==null).length}},
     suggestions:["Open the Company Profile's U.S. Port Activity for exact filters",
       "Compare the company's separate dated BOL activity without assigning ports to those BOLs"],
     read_only:true,crm_actions_executed:false,
