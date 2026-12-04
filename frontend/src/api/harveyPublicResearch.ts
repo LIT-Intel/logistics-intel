@@ -21,7 +21,10 @@ export function publicResearchErrorMessage(code:unknown, status?:number):string 
   if(status===401 || code==="unauthorized")return "Your session has expired. Sign in again to use public research.";
   if(code==="active_organization_required")return "Select an active workspace to use public research.";
   if(code==="public_research_not_enabled")return "Public web research has not been enabled for this workspace.";
-  if(code==="research_provider_rate_limited" || status===429)return "The research provider is rate-limiting requests. Try again later.";
+  if(code==="public_research_rate_limited")return "You have reached the public research request limit for this period. Try again later.";
+  if(code==="public_research_limit_unavailable")return "Public research quota checks are temporarily unavailable. No web search was sent.";
+  if(code==="research_provider_rate_limited")return "The research provider is rate-limiting requests. Try again later.";
+  if(status===429)return "Public research is rate-limited. Try again later.";
   if(code==="research_provider_timeout")return "The web research provider timed out. Try a narrower question.";
   if(code==="research_provider_unavailable")return "The web research provider is not configured yet.";
   if(code==="research_provider_invalid_response")return "The provider returned an unreadable response. No results were saved.";
