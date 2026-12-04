@@ -11,6 +11,15 @@
 - Harvey chat can answer an initial question with no map rows by using authenticated Harvey research: historical provider matches or interpretation-only coverage guidance.
 - The 1,000-scenario corpus, fixture tests, offline scorer and scorer tests from PR #197 were carried into this branch. They establish an evaluation baseline, not trained reasoning capabilities or proven accuracy.
 
+## Verified company-directory execution (new)
+- `harvey_research_search` now executes a bounded `directory_company_search` adapter using the authenticated caller's RLS-scoped Supabase client, NOT a model-built SQL statement.
+- The adapter is eligible only for simple company discovery/profile queries with an exact U.S. state or company name. Its response includes source fields, up to 25 actual directory records, optional HTTPS website links, and explicit limitations.
+- The raw question is separately checked against shipment, TEU, port, mode, carrier and freight keywords. Even if an LLM forgets a metric, the tool cannot silently downgrade freight analytics to directory data.
+- If the user asks for an unsupported freight metric or ranking, Harvey returns a planning-only explanation and **zero invented company matches**.
+- Live schema audit: `lit_company_directory` provides company identity, address, source and company-type fields; `lit_unified_shipments` is separate and is NOT joined in this phase. The company directory does not establish a 12-month shipment ranking.
+- `VITE_HARVEY_GENERAL_RESEARCH=true` is also required to enable empty-map conversational entry. With the build flag absent, Pulse retains its original search-first behavior.
+- Tool execution tests use a bounded user-scoped Supabase client stub; not a signed-in production query.
+
 ## Safety
 - Read-only; user JWT, active organization check; no CRM writes, outbound sending, credit-consuming imports, or email.
 - No raw Brave data is inserted into freight tables.
