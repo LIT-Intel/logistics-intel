@@ -56,6 +56,8 @@ jobs:
         run: deno test --no-config supabase/functions/_shared/harvey_source_quality.test.ts
       - name: Typecheck Brave research Edge Function
         run: deno check --no-config supabase/functions/harvey-public-research/index.ts
+      - name: Typecheck guarded Harvey copilot Edge Function
+        run: deno check --no-config supabase/functions/harvey-copilot/index.ts
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
