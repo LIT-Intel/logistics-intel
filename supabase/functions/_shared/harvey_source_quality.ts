@@ -34,3 +34,25 @@ export function classifyMode(value:unknown) {
   if(["air","air freight","air cargo"].includes(normalized))return {value:raw,status:"source_labeled_air"};
   return {value:raw,status:"unrecognized_source_label"};
 }
+
+/**
+ * Confirm only codes present in LIT's source-attributed port registry.
+ * A syntactically valid UN/LOCODE-looking string does not establish identity.
+ * Lookup errors fail closed to an empty set, never to "verified".
+ */
+export async function verifiedPortCodes(
+  userClient:any, proposed:unknown[],
+):Promise<Set<string>> {
+  const candidates=[...new Set(proposed.filter((x):x is string=>
+    typeof x==="string" && /^[A-Z]{2}[A-Z0-9]{3}$/.test(x.trim().toUpperCase())
+  ).map(x=>x.trim().toUpperCase()))].slice(0,50);
+  if(candidates.length===0)return new Set();
+  try {
+    const {data,error}=await userClient.from("lit_ports")
+      .select("port_code,verified_source")
+      .in("port_code",candidates);
+    if(error||!Array.isArray(data))return new Set();
+    return new Set(data.filter((r:any)=>candidates.includes(r.port_code) &&
+      r.verified_source==="UN/LOCODE").map((r:any)=>r.port_code));
+  } catch {return new Set();}
+}
