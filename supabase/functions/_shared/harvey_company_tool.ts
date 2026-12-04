@@ -24,10 +24,13 @@ export function exactState(v:string|null):string|null {
   return states[key]??aliases[key]??null;
 }
 export type DirectoryToolPlan={tool:"directory_company_search";company:string|null;state:string|null;limit:number};
-export function selectCompanyTool(plan:ResearchPlan):DirectoryToolPlan|null {
+export function selectCompanyTool(plan:ResearchPlan,question=""):DirectoryToolPlan|null {
   if(plan.intent!=="company_discovery"&&plan.intent!=="company_profile")return null;
   // Never replace a freight, TEU, port, air, LCL or forwarder request with directory rows.
   if(plan.shipping_mode!=="unknown"||plan.requested_metric)return null;
+  // Never execute merely because the model omitted a freight constraint.
+  if(/\b(?:import\w*|export\w*|shipments?|bols?|teu|ports?|carriers?|freight|air cargo|lcl|fcl|ocean|forwarders?|tradelanes?|trade lanes?|containers?|incumbents?|truckloads?)\b/i.test(question))return null;
+  if(/\bgeorgia\s*(?:country|republic)|(?:country|republic)\s+of\s+georgia\b/i.test(question))return null;
   const company=plan.company?.trim().slice(0,120)||null;
   const state=exactState(plan.geography);
   if(!company&&!state)return null;
@@ -39,6 +42,11 @@ export type CompanyDirectoryRow={
  industry:string|null;company_type:string|null;website:string|null;source:string|null;
 };
 const clean=(s:unknown,max=200)=>typeof s==="string"?s.trim().slice(0,max):null;
+function verifiedWebsite(value:unknown):string|null {
+  if(typeof value!=="string"||value.length>250)return null;
+  try {const url=new URL(value);return url.protocol==="https:"&&!url.username&&!url.password ? url.toString():null;}
+  catch{return null;}
+}
 export async function executeDirectoryCompanySearch(userClient:any,plan:DirectoryToolPlan) {
   // The user-scoped client enforces existing Data API policies. No service key.
   let q=userClient.from("lit_company_directory")
@@ -52,7 +60,7 @@ export async function executeDirectoryCompanySearch(userClient:any,plan:Director
   const rows=raw.slice(0,plan.limit).map(row=>({
     id:row.id,company_name:clean(row.company_name),city:clean(row.city,120),
     state:clean(row.state,100),industry:clean(row.industry,120),
-    company_type:clean(row.company_type,120),website:clean(row.website,250),
+    company_type:clean(row.company_type,120),website:verifiedWebsite(row.website),
     source:clean(row.source,100),
   }));
   return {
