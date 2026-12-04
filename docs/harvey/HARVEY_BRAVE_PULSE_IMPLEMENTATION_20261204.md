@@ -1,0 +1,31 @@
+# Harvey + Brave + Pulse — guarded implementation slice (2026-12-04)
+
+## This change implements
+- Ports the validated general freight intent planner from PR #201 into the current codebase without replacing later Search/Map work.
+- Unsupported historical-directory queries receive an interpretation-only plan, not made-up company rows, numerical ranks or claimed execution.
+- Adds `harvey-public-research` authenticated, active-org-required Edge Function. Uses server-side `LIT_SEARCH_API`, HTTPS-only provider endpoint, bounded query and 9-second timeout.
+- Returns up to six independently linked, explicitly **unverified public** sources. It does not infer current freight volumes, current providers, authenticated private records, air waybills, or shipment evidence.
+- Existing Pulse Explorer Harvey chat can optionally retrieve related public research for a question. It does not replace the existing Map/List and never overwrites freight search results.
+- Both gates must be enabled to show/use the tool: `VITE_HARVEY_BRAVE_RESEARCH=true` at frontend build time and the database `harvey_brave_research_v1` flag with `global_kill=false`, `rollout=100`. No flag is created by this PR. Default is **off**.
+
+## Safety
+- Read-only; user JWT, active organization check; no CRM writes, outbound sending, credit-consuming imports, or email.
+- No raw Brave data is inserted into freight tables.
+- Source links are deduplicated, sanitized, HTTPS-only; external links use `noopener noreferrer`.
+- No Brave key is returned to clients. Provider failures return error codes without response body.
+- Strict client-gated paid provider exposure; before rollout add persistent per-org usage quotas, TTL caching, rate limits, abuse prevention and review Brave commercial permissions.
+
+## Required further work (not claimed delivered)
+1. Finish HarveyQueryPlanV1 deterministic tool registry for verified ocean, port, TEU, company, contacts and CRM tools.
+2. Integrate planner with persisted result set and multi-turn refinements; current fallback is **planning-only**.
+3. Complete PR #197's 1,000-case evaluation suite with expected-tool/citation assertions and live tool baselines.
+4. Read-only end-to-end Brave tests: valid sources, empty result, 401/403, provider 429, bad URL, off-flag, no tenant leaks.
+5. Verify current `LIT_SEARCH_API` against live Brave web endpoint and upstream rate/costs before enabling.
+6. Sync Map/List/Cards, pagination, source lineage, CSV and freight evidence; do not conflate history with current shipment data.
+7. Signed-in desktop/mobile review, no unauthorized sends or CRM changes; deliberate canary and rollback.
+
+## Smoke criteria
+- Off by default: Pulse UI unchanged and new Edge Function returns `public_research_not_enabled` before any Brave billing call.
+- With explicit canary: selected question returns a source list with working clickable HTTPS URLs, labeled public-web (not shipment evidence).
+- Unsupported question produces plan with no invented rows.
+- No automatic research or outreach: Brave is only called on the user's research button.
