@@ -49,3 +49,12 @@
 - With explicit canary: selected question returns a source list with working clickable HTTPS URLs, labeled public-web (not shipment evidence).
 - Unsupported question produces plan with no invented rows.
 - No automatic research or outreach: Brave is only called on the user's research button.
+
+## Continued work — guarded dated shipment action (2026-12-04)
+- Added `harvey_dated_shipments.ts`, a bounded (max 25 rows) read-only dated shipment evidence adapter against `lit_unified_shipments`. It preserves per-row BOL date, origin/destination ports, TEU (nullable) and ingestion-source labels. It cannot infer market-wide counts or verified delivery dates.
+- Added `harvey_shipment_gate.ts` which requires a current active org membership, an explicit `get_entitlements` feature key `harvey_shipment_evidence_v1`, and a separate enabled `lit_feature_flags` entry at full rollout. Neither key exists in live configuration as of audit, so the action fails closed.
+- Added explicit `shipment_evidence` action to `harvey-copilot`. It requires typed `shipment_query.companyKey/from/toExclusive` inputs; it is not automatically selected by Harvey's LLM and has no UI entry point yet.
+- Added tests for denied memberships, absent plan entitlement, off/partial rollout, SQL failures, input validation, bounded date windows and null TEU preservation.
+- **Security release blocker found in live DB:** `lit_unified_shipments` currently has broad `anon` and `authenticated` grants including `TRUNCATE`. RLS cannot protect TRUNCATE. Its SELECT RLS policy also has predicate `true` for any authenticated user, and `lit_company_port_lanes` has a similar authenticated SELECT policy. Do not present the new gate as securing direct Data API reads from other routes.
+- **Required pre-release security patch:** audit dependent readers/writers first, then REVOKE TRUNCATE at minimum from anon and authenticated; review INSERT/UPDATE/DELETE grants and replace unrestricted SELECT with the approved premium-access model (or private schema / dedicated RLS-safe RPC). Test existing user-facing account dossiers, company pages, Map/Pulse and ingestion jobs before applying. No schema/grant changes made by this PR.
+- **Activation:** do not seed `harvey_shipment_evidence_v1` into plans or enable the rollout flag until direct REST access, quota/rate limits and signed-in tests are resolved. No production deployment authorized.
