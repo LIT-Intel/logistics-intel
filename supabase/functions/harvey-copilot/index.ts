@@ -424,7 +424,8 @@ Deno.serve(async (req: Request) => {
     return json({ ok: false, error: "invalid_action", request_id: rid }, 400);
   }
   if (body.action === "research_search") {
-    const result = await executeHarveyResearchSearch(auth.userClient, body.question);
+    const previousQuestion = Array.isArray(body.history) ? [...body.history].reverse().find(turn=>turn?.role==="user" && typeof turn.content==="string")?.content : undefined;
+    const result = await executeHarveyResearchSearch(auth.userClient, body.question, previousQuestion?.slice(0,500));
     return json({ ...result, request_id: rid }, result.ok ? 200 : result.error === "directory_query_failed" ? 503 : 422);
   }
   if(body.action==="search_forwarders"){
