@@ -5762,9 +5762,17 @@ export async function getCrmCampaigns(_signal?: AbortSignal) {
   // `pages/Dashboard.jsx`) already accept both `{rows: []}` and
   // array-direct shapes, so we keep the `{rows}` envelope to match the
   // legacy gateway response shape and avoid breaking any consumer.
+  // Explicit organization filter is mandatory even for platform admins:
+  // RLS allows platform-wide inspection but the customer-facing Outbound
+  // Engine must never mix campaigns from other workspaces.
+  const { resolveActiveOrgId } = await import("@/api/crm");
+  const orgId = await resolveActiveOrgId();
+  if (!orgId) throw new Error("No active workspace. Select an organization to view its campaigns.");
   const { data, error } = await supabase
     .from("lit_campaigns")
     .select("*")
+    .eq("org_id", orgId)
+    .eq("is_sample", false)
     .order("updated_at", { ascending: false });
   if (error) {
     const code = error.code ? ` ${error.code}` : "";
