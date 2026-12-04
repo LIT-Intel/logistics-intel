@@ -34,7 +34,7 @@ Deno.test("returns observed historical rows, no dated-BOL inference",async()=>{
  check(result.ok && result.returned===1,"source count mismatch");
  check(result.rows?.[0]?.entry_port==="Savannah, Georgia","port not retained");
  check(result.rows?.[0]?.historical_recorded_shipments===391,"aggregated source count mismatch");
- check(result.evidence.reporting_window===null,"historical time window invented");
+ check(result.evidence?.reporting_window===null,"historical time window invented");
  check(result.result_count===null,"unverified total count");
  check(calls.includes("eq:company_id=spanx"),"missing exact company guard");
  check(calls.includes("limit:51"),"unbounded records");
