@@ -370,6 +370,7 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
   const [input, setInput] = useState('');
   const [researching, setResearching] = useState(null);
   const publicResearchEnabled = import.meta.env.VITE_HARVEY_BRAVE_RESEARCH === 'true';
+  const generalResearchEnabled = import.meta.env.VITE_HARVEY_GENERAL_RESEARCH === 'true';
   const scrollRef = useRef(null);
 
   const summary = useMemo(() => {
@@ -388,7 +389,7 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
 
   async function ask(text) {
     const question = (text ?? '').trim();
-    if (!question) return;
+    if (!question || (!rows.length && !generalResearchEnabled)) return;
     // Trial-preview gating — surface upgrade modal before hitting the
     // server. Server-side `pulse_ai` gate is the real boundary.
     if (requireCoach && !requireCoach()) return;
@@ -466,7 +467,7 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
           <div className="grid place-items-center h-full text-slate-400 text-sm p-6 text-center">
             <div>
               <Sparkles size={24} className="mx-auto mb-2 text-slate-300" />
-              Ask Harvey a freight research question, or run a company search to analyze results on the map.
+              {generalResearchEnabled ? 'Ask Harvey a freight research question, or run a company search to analyze results on the map.' : 'Run a company search first — Harvey analyzes the accounts on your map.'}
             </div>
           </div>
         )}
@@ -525,11 +526,12 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
             placeholder="Ask about this data, or request a report…"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            className="flex-1 text-sm rounded border border-slate-300 px-2.5 py-1.5 outline-none focus:border-cyan-500"
+            disabled={!rows.length && !generalResearchEnabled}
+            className="flex-1 text-sm rounded border border-slate-300 px-2.5 py-1.5 outline-none focus:border-cyan-500 disabled:bg-slate-50 disabled:text-slate-400"
           />
           <button
             type="submit"
-            disabled={!input.trim()}
+            disabled={!input.trim() || (!rows.length && !generalResearchEnabled)}
             className="inline-flex items-center justify-center rounded bg-cyan-600 text-white px-3 py-1.5 hover:bg-cyan-700 disabled:opacity-50"
             aria-label="Send"
           >
