@@ -27,7 +27,10 @@ function buildGroundedNarrative(rows: Array<{company_name?: string | null; verti
   return `I found ${count} companies${location} whose historical directory records reference ${provider}. ${segment} ${limit} These associations are not proof that the company currently uses this provider, or of specific lanes or shipment volumes. I'd start by opening the profiles of companies in the sectors most relevant to your sales targets, then verify their shipment records and decision makers before prioritizing outreach.`;
 }
 
-export async function executeHarveyResearchSearch(userClient: any, question: unknown, previousQuestion?:string) {
+export async function executeHarveyResearchSearch(
+  userClient: any, question: unknown, previousQuestion?: string,
+  authorizeHistoricalPorts?: () => Promise<boolean>,
+) {
   if (typeof question !== "string" || !question.trim() || question.length > 1500) {
     return { ok: false, error: "invalid_question", clarification: "Enter a research question of up to 1,500 characters." };
   }
@@ -36,7 +39,9 @@ export async function executeHarveyResearchSearch(userClient: any, question: unk
     const plan=await planGeneralResearch(question,previousQuestion);
     if(plan) {
       const portTool=selectHistoricalPortTool(plan,question);
-      if(portTool)return await executeHistoricalPortTool(userClient,portTool);
+      // No implicit historical shipment access. Missing authorization is a planning-only response.
+      if(portTool && authorizeHistoricalPorts && await authorizeHistoricalPorts())
+        return await executeHistoricalPortTool(userClient,portTool);
       const tool=selectCompanyTool(plan,question);
       if(tool) return await executeDirectoryCompanySearch(userClient,tool);
       return {
