@@ -36,7 +36,7 @@ Deno.serve(async(req:Request)=>{
  let query=auth.admin.from(table).select(columns).eq("company_id",q.companyKey);
  if(q.kind==="bols") {
    // Stable sorting protects pagination from tie-date displacement.
-   query=query.order("bol_date",{ascending:true}).order("id",{ascending:true});
+   query=query.order("bol_date",{ascending:q.sort==="asc"}).order("id",{ascending:q.sort==="asc"});
  } else {
    query=query.order("entry_port",{ascending:true}).order("exit_port",{ascending:true});
  }
