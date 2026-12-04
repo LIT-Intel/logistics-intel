@@ -61,3 +61,13 @@ Deno.test("query errors fail closed",async()=>{
  const result=await executeDirectoryCompanySearch({from:()=>chain},selectCompanyTool(base)!);
  check(result.ok===false && result.error==="directory_query_failed","query failure leaked");
 });
+
+Deno.test("rejects wildcard-only and control-character company searches",async()=>{
+ const bad=[{...base,company:"%%__",geography:null},{...base,company:"\t",geography:null}];
+ for(const input of bad)check(selectCompanyTool(input)===null,"unsafe company filter");
+ const plan={tool:"directory_company_search" as const,company:"%%%___",state:null,limit:25};
+ let touched=false;
+ const result=await executeDirectoryCompanySearch({from:()=>{touched=true;throw Error("query must not run")}},plan);
+ check(result.ok===false && result.error==="invalid_company_filter","unsafe filter did not fail closed");
+ check(!touched,"invalid query reached database");
+});
