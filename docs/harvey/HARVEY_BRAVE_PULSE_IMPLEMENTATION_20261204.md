@@ -8,6 +8,9 @@
 - Existing Pulse Explorer Harvey chat can optionally retrieve related public research for a question. It does not replace the existing Map/List and never overwrites freight search results.
 - Both gates must be enabled to show/use the tool: `VITE_HARVEY_BRAVE_RESEARCH=true` at frontend build time and the database `harvey_brave_research_v1` flag with `global_kill=false`, `rollout=100`. No flag is created by this PR. Default is **off**.
 
+- Harvey chat can answer an initial question with no map rows by using authenticated Harvey research: historical provider matches or interpretation-only coverage guidance.
+- The 1,000-scenario corpus, fixture tests, offline scorer and scorer tests from PR #197 were carried into this branch. They establish an evaluation baseline, not trained reasoning capabilities or proven accuracy.
+
 ## Safety
 - Read-only; user JWT, active organization check; no CRM writes, outbound sending, credit-consuming imports, or email.
 - No raw Brave data is inserted into freight tables.
@@ -18,7 +21,7 @@
 ## Required further work (not claimed delivered)
 1. Finish HarveyQueryPlanV1 deterministic tool registry for verified ocean, port, TEU, company, contacts and CRM tools.
 2. Integrate planner with persisted result set and multi-turn refinements; current fallback is **planning-only**.
-3. Complete PR #197's 1,000-case evaluation suite with expected-tool/citation assertions and live tool baselines.
+3. Extend the imported 1,000-case corpus with expected-tool/citation oracles; run it against live authorized adapters. Fixture checks alone are not model-quality evidence.
 4. Read-only end-to-end Brave tests: valid sources, empty result, 401/403, provider 429, bad URL, off-flag, no tenant leaks.
 5. Verify current `LIT_SEARCH_API` against live Brave web endpoint and upstream rate/costs before enabling.
 6. Sync Map/List/Cards, pagination, source lineage, CSV and freight evidence; do not conflate history with current shipment data.
