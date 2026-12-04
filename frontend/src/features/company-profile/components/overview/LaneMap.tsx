@@ -12,7 +12,7 @@ import React from "react";
 import { Maximize2 } from "lucide-react";
 import AppLaneMap from "@/components/LaneMap";
 import type { GlobeLane } from "@/components/GlobeCanvas";
-import { destCoords, originCoords } from "../../data/geo";
+import { COUNTRY_CENTROIDS, destCoords } from "../../data/geo";
 import type { ProfileView } from "../../data/selectors";
 import { EASE_OUT, FONT_DISPLAY, FONT_MONO, Overline, ShareBar } from "../ui";
 
@@ -22,30 +22,31 @@ import { EASE_OUT, FONT_DISPLAY, FONT_MONO, Overline, ShareBar } from "../ui";
 export function toGlobeLanes(lanes: ProfileView["lanes"]): GlobeLane[] {
   const out: GlobeLane[] = [];
   for (const l of lanes) {
-    // Do not draw a false ocean route to the US centroid when the BOL only
-    // contains a consignee city/country and has no verified discharge port.
-    if (!l.dPort || l.dPort === "—") continue;
+    // Country-level corridor overview: source localities are often supplier
+    // addresses, not ocean load ports. Without a verified discharge port use
+    // the destination country's CENTROID, visibly labeled illustrative.
     const dc = (l.key.split("-")[1] || "US").toUpperCase();
-    const o = originCoords(l.oPort, l.oc);
-    const d = destCoords(l.dPort, dc);
+    const hasVerifiedEntry = Boolean(l.dPort && l.dPort !== "—");
+    const o = COUNTRY_CENTROIDS[l.oc] ?? null;
+    const d = hasVerifiedEntry ? destCoords(l.dPort, dc) : (COUNTRY_CENTROIDS[dc] ?? null);
     if (!o || !d) continue;
     out.push({
       id: l.key,
-      from: l.oPort ? l.oPort + " (source locality)" : l.origin || l.oc,
-      to: l.dPort,
+      from: l.origin || l.oc,
+      to: hasVerifiedEntry ? l.dPort : dc + " (illustrative country destination)",
       coords: [
         [o[1], o[0]],
         [d[1], d[0]],
       ],
       shipments: l.shipmentsN,
       fromMeta: {
-        label: l.oPort ? l.oPort + " (source locality)" : l.origin || l.oc,
+        label: (l.origin || l.oc) + " (illustrative country origin)",
         countryCode: l.oc,
         countryName: l.origin || undefined,
         coords: [o[1], o[0]],
       },
       toMeta: {
-        label: l.dPort,
+        label: hasVerifiedEntry ? l.dPort : "U.S. country centroid · arrival port unknown",
         countryCode: dc,
         countryName: dc === "US" ? "United States" : undefined,
         coords: [d[1], d[0]],
@@ -116,6 +117,12 @@ export function LaneMap({
             zoomControlPosition="bottomright"
             fitPadding={{ left: 400, top: 40, right: 40, bottom: 40 }}
           />
+        </div>
+      )}
+
+      {!view.lanes.every(l=>Boolean(l.dPort)) && (
+        <div className="absolute bottom-4 right-4 z-[510] max-w-[280px] rounded-lg border border-white/20 bg-slate-950/85 px-3 py-2 text-[11px] leading-snug text-slate-100 shadow-lg">
+          <strong>Illustrative country corridors.</strong> Exact ocean origin and arrival ports are not identified on every dated BOL. Map endpoints are country reference points, not verified terminal locations.
         </div>
       )}
 
