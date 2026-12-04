@@ -1,0 +1,55 @@
+import {selectCompanyTool,exactState,executeDirectoryCompanySearch} from "./harvey_company_tool.ts";
+import type {ResearchPlan} from "./harvey_intent_planner.ts";
+const check=(x:boolean,m:string)=>{if(!x)throw Error(m)};
+const base:ResearchPlan={
+ version:"harvey_intent_v1",intent:"company_discovery",shipping_mode:"unknown",
+ geography:"Georgia",company:null,requested_metric:null,answerable_by:"company_search_tool_required",
+ explanation:"Find companies located in Georgia.",next_question:"Any specific city?"
+};
+Deno.test("exact state lookup accepts only reviewed geographic filters",()=>{
+ check(exactState("Georgia")==="Georgia","Georgia missing");
+ check(exactState("GA")==="Georgia","GA alias missing");
+ check(exactState("Atlantis")===null,"unknown state leaked");
+ check(exactState("Georgia, Europe")===null,"ambiguous location leaked");
+});
+Deno.test("does not turn TEU, port, ocean or air questions into unverified directory results",()=>{
+ for(const modified of [
+  {shipping_mode:"ocean"},{shipping_mode:"air"},{shipping_mode:"lcl"},
+  {requested_metric:"TEU"},{intent:"trade_lane"},{intent:"outreach"}
+ ]) {
+  check(selectCompanyTool({...base,...modified} as ResearchPlan)===null,"unsafe source substitution");
+ }
+});
+Deno.test("only company or verified state filters can call directory",()=>{
+ check(selectCompanyTool(base)?.state==="Georgia","expected reviewed state");
+ check(selectCompanyTool({...base,geography:"North America",company:null})===null,"broad geography cannot run");
+ check(selectCompanyTool({...base,geography:null,company:"Spanx"})?.company==="Spanx","named company missing");
+});
+Deno.test("bounded org-authorized directory result does not invent shipment totals",async()=>{
+ const events:string[]=[];
+ const rows=[
+ {id:"a",company_name:"Alpha",city:"Atlanta",state:"Georgia",industry:"Consumer",company_type:"Private",website:"https://example.com",source:"IY"},
+ {id:"b",company_name:"Beta",city:"Macon",state:"Georgia",industry:null,company_type:null,website:null,source:"Directory"}
+ ];
+ const chain:any={
+  select(...args:any[]){events.push("select:"+args[0]);return this;},
+  eq(...args:any[]){events.push("eq:"+args.join("="));return this;},
+  order(){events.push("order");return this;},
+  ilike(...args:any[]){events.push("ilike:"+args.join("="));return this;},
+  async limit(n:number){events.push("limit:"+n);return {data:rows,error:null};},
+ };
+ const client={from:(table:string)=>{events.push("from:"+table);return chain;}};
+ const response=await executeDirectoryCompanySearch(client,selectCompanyTool(base)!);
+ check(response.ok && response.returned===2,"real rows not reflected");
+ check(response.result_count===null && response.result_set_id===null,"invented count or result_id");
+ check(!JSON.stringify(response).includes("verified_teu"),"unsupported freight metric");
+ check(events.includes("from:lit_company_directory"),"unexpected source");
+ check(events.includes("limit:26"),"missing hard result limit");
+ check(events.includes("ilike:state=Georgia"),"missing state predicate");
+});
+Deno.test("query errors fail closed",async()=>{
+ const chain:any={select(){return this},eq(){return this},order(){return this},ilike(){return this},
+  async limit(){return {data:null,error:{message:"oops"}}}};
+ const result=await executeDirectoryCompanySearch({from:()=>chain},selectCompanyTool(base)!);
+ check(result.ok===false && result.error==="directory_query_failed","query failure leaked");
+});
