@@ -6,6 +6,7 @@ on:
       - "supabase/functions/_shared/harvey_company_evidence_query*"
       - "supabase/functions/_shared/harvey_shipment_gate*"
       - "frontend/src/api/harveyCompanyEvidence.ts"
+      - "frontend/src/api/harveyCompanyEvidence.test.ts"
       - "frontend/src/features/company-profile/data/useCompanyShipments.ts"
       - "frontend/src/features/company-profile/data/useHistoricalPortRows.ts"
       - "frontend/src/api/portLanes.ts"
@@ -35,6 +36,9 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+      - name: Verify authorized company evidence frontend behavior
+        working-directory: frontend
+        run: npx vitest run src/api/harveyCompanyEvidence.test.ts
       - name: Build guarded frontend cutover
         working-directory: frontend
         run: npm run build
