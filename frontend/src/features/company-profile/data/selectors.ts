@@ -604,14 +604,14 @@ export function computeView(ds: ShipmentDataset, st: ProfileState, A: ProfileAct
     const g: Record<string, { key: string; shipments: number; teu: number; spend: number; containers: number }> = {};
     for (const r of rows) {
       const key = r[dim] as string | null;
-      if (key == null) continue;
+      if (key == null || key === "") continue;
       const o = g[key] || (g[key] = { key, shipments: 0, teu: 0, spend: 0, containers: 0 });
       o.shipments++; o.teu += r.teu; o.spend += r.spend; o.containers += r.containers;
     }
     const pg: Record<string, number> = {};
     if (hasPrior) for (const r of ROWS) if (match(r, pst, dim) && (dim !== "ctype" || r.ctype != null)) {
       const key = r[dim] as string | null;
-      if (key != null) pg[key] = (pg[key] || 0) + mv(r);
+      if (key != null && key !== "") pg[key] = (pg[key] || 0) + mv(r);
     }
     const arr = Object.values(g)
       .map((x) => ({ ...x, val: metric === "shipments" ? x.shipments : x[metric] }))
@@ -842,7 +842,7 @@ function matchFacets(r: ShipmentRow, st: ProfileState, skips: DimKey[]): boolean
   for (const d of DIMS) {
     if (skips.includes(d)) continue;
     const v = st.f[d];
-    if (v && v.length && !v.includes(r[d] as string)) return false;
+    if (v && v.length && !v.includes(String(r[d] ?? ""))) return false;
   }
   return true;
 }
