@@ -1,0 +1,78 @@
+/**
+ * Harvey 3.0: dated shipment evidence, staged adapter.
+ * Not routed from harvey-copilot until the server verifies per-org entitlement.
+ * Reads only caller-RLS-visible BOLs. Never uses a service-role client.
+ */
+export type DatedShipmentRequest = {
+  companyKey: string; from: string; toExclusive: string; limit?: number;
+};
+export type ShipmentAccess = { activeOrg: boolean; entitled: boolean; featureEnabled: boolean };
+const iso = /^\d{4}-\d{2}-\d{2}$/;
+const safe = (x: unknown, max = 160): string | null =>
+  typeof x === "string" && x.trim() ? x.trim().slice(0, max) : null;
+const finiteNonnegative = (x: unknown): number | null => {
+  if (x === null || x === undefined || x === "") return null;
+  const n = Number(x);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+};
+export function validateDatedShipmentRequest(input: DatedShipmentRequest, today = new Date()): boolean {
+  if (!input || typeof input.companyKey !== "string" ||
+      !/^[a-z0-9][a-z0-9-]{1,119}$/.test(input.companyKey)) return false;
+  if (!iso.test(input.from) || !iso.test(input.toExclusive)) return false;
+  const from = Date.parse(input.from + "T00:00:00Z");
+  const to = Date.parse(input.toExclusive + "T00:00:00Z");
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return false;
+  if (new Date(from).toISOString().slice(0,10) !== input.from ||
+      new Date(to).toISOString().slice(0,10) !== input.toExclusive) return false;
+  const days = (to - from) / 86400000;
+  return days >= 1 && days <= 366 && from <= today.getTime() &&
+    (input.limit === undefined || (Number.isInteger(input.limit) && input.limit >= 1 && input.limit <= 25));
+}
+export async function executeDatedShipmentEvidence(
+  userClient: any, input: DatedShipmentRequest, access: ShipmentAccess,
+  today = new Date(),
+) {
+  // Check server-provided entitlement BEFORE any SQL; never accept access from a user request body.
+  if (!access?.activeOrg || !access?.entitled || !access?.featureEnabled)
+    return {ok:false,error:"shipment_evidence_not_authorized"};
+  if (!validateDatedShipmentRequest(input,today)) return {ok:false,error:"invalid_shipment_query"};
+  const limit = input.limit ?? 25;
+  const {data,error} = await userClient.from("lit_unified_shipments")
+    .select("id,company_id,bol_number,bol_date,origin_port,destination_port,teu,transport_mode,ingest_source")
+    .eq("company_id",input.companyKey)
+    .gte("bol_date",input.from+"T00:00:00Z")
+    .lt("bol_date",input.toExclusive+"T00:00:00Z")
+    .order("bol_date",{ascending:false})
+    .limit(limit+1);
+  if (error) return {ok:false,error:"shipment_evidence_query_failed"};
+  const records = (data ?? []) as Record<string,unknown>[];
+  const rows = records.slice(0,limit).filter(r =>
+    r.company_id === input.companyKey && typeof r.id === "string" &&
+    typeof r.bol_date === "string" &&
+    r.bol_date.slice(0,10) >= input.from && r.bol_date.slice(0,10) < input.toExclusive
+  ).map(r => ({
+    source_record_id:safe(r.id,80), bol_number:safe(r.bol_number,120),
+    bol_date:safe(r.bol_date,40),origin_port:safe(r.origin_port),
+    destination_port:safe(r.destination_port),
+    reported_teu:finiteNonnegative(r.teu),
+    transport_mode:safe(r.transport_mode,40),
+    ingest_source:safe(r.ingest_source,100),
+  }));
+  return {
+    ok:true,version:"harvey_dated_shipment_evidence_v1",mode:"dated_bol_evidence",
+    executed_tool:"dated_shipment_evidence",read_only:true,crm_actions_executed:false,
+    returned:rows.length,truncated:records.length>limit,
+    result_count:null,result_count_status:"not_computed",result_set_id:null,rows,
+    summary:{
+      title:"Dated shipment source records",
+      explanation:"Returned "+rows.length+" source records in the requested date interval. This page is not an exhaustive total.",
+      caveats:["BOL date is the source event date, not necessarily delivery or arrival date.",
+      "Reported TEU is retained per source row only; null is unknown, not zero.",
+      "No overall shipment count or TEU ranking is inferred from a limited page.",
+      "Transport mode and port fields are shown only when present in the source."]
+    },
+    evidence:{dataset:"lit_unified_shipments",source_date_field:"bol_date",
+      period_start:input.from,period_end_exclusive:input.toExclusive,
+      company_key:input.companyKey,quality_status:"source_rows_not_independently_verified"},
+  };
+}
