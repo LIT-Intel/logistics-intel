@@ -27,7 +27,10 @@ describe("exact-port integrity",()=>{
   expect(v.entryPorts).toHaveLength(0);
   expect(v.originLocalities.map(x=>x.key)).toContain("Xa Hai Phong");
   expect(v.lanes[0].label).toMatch(/arrival port unverified/i);
-  expect(toGlobeLanes(v.lanes)).toHaveLength(0);
+  const corridors=toGlobeLanes(v.lanes);
+  expect(corridors).toHaveLength(1);
+  expect(corridors[0].toMeta?.label).toMatch(/country centroid.*port unknown/i);
+  expect(corridors[0].fromMeta?.label).toMatch(/illustrative country origin/i);
  });
  it("offers a verified history arrival port as an exact-match filter",()=>{
   const source={...base,id:"two",bol_number:"BOL-2",ingest_source:"history",destination_port:"Long Beach, Ca"};
