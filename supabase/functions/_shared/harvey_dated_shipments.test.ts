@@ -19,7 +19,7 @@ Deno.test("denies all database access without explicit server entitlements",asyn
     {activeOrg:true,entitled:false,featureEnabled:true},
     {activeOrg:true,entitled:true,featureEnabled:false},
   ]){
-    const result=await executeDatedShipmentEvidence(client,request,access,today);
+    const result:any=await executeDatedShipmentEvidence(client,request,access,today);
     assert(!result.ok && result.error==="shipment_evidence_not_authorized","missing denial");
   }
   assert(!touched,"unauthorized request reached database");
@@ -38,7 +38,7 @@ Deno.test("bounded dated BOLs preserve null metrics and provenance",async()=>{
       {id:"c",company_id:"spanx",bol_number:null,bol_date:"2026-02-01T00:00:00Z",teu:1}
     ]}},
   };
-  const result=await executeDatedShipmentEvidence({from:(t:string)=>{events.push("table:"+t);return chain}},request,
+  const result:any=await executeDatedShipmentEvidence({from:(t:string)=>{events.push("table:"+t);return chain}},request,
     {activeOrg:true,entitled:true,featureEnabled:true},today);
   assert(result.ok && result.returned===2 && result.truncated,"bounded page mismatch");
   assert(result.rows[0].reported_teu===null,"null TEU turned into zero");
@@ -51,6 +51,6 @@ Deno.test("bounded dated BOLs preserve null metrics and provenance",async()=>{
 Deno.test("database errors fail closed",async()=>{
   const chain:any={select(){return this},eq(){return this},gte(){return this},lt(){return this},order(){return this},
     async limit(){return {data:null,error:{message:"private details"}}}};
-  const r=await executeDatedShipmentEvidence({from:()=>chain},request,{activeOrg:true,entitled:true,featureEnabled:true},today);
+  const r:any=await executeDatedShipmentEvidence({from:()=>chain},request,{activeOrg:true,entitled:true,featureEnabled:true},today);
   assert(!r.ok && r.error==="shipment_evidence_query_failed","database details leaked");
 });
