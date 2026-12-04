@@ -61,7 +61,7 @@ export function useCompanyProfileWorkspace(
   const isSnapshotFallback = demoDataset ? false : fetched.isSnapshotFallback;
   const { state, actions, extra, ready } = useProfileState(dataset);
   const historicalPortQuery = useHistoricalPortRows(companyKey, !demoDataset);
-  const historicalPortRows = historicalPortQuery.data?.rows ?? [];
+  const historicalPortRows = useMemo(() => historicalPortQuery.data?.rows ?? [], [historicalPortQuery.data]);
 
   const baseView = useMemo(
     () => (dataset && ready ? withHistoricalPortEvidence(computeView(dataset, state, actions),historicalPortRows) : null),
