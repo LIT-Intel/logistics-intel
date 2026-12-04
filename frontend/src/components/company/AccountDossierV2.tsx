@@ -1,11 +1,12 @@
 import { useCompanyForwarderEvidence } from "@/lib/harvey/companyForwarderEvidence";
-import { useCompanyForwarderEvidence } from "@/lib/harvey/companyForwarderEvidence";
 import { auditMonthlyTeu, isSuspiciousTeu } from "@/features/company-profile/data/teuQuality";
 import DossierChart from "./DossierChart";
 import { isVerifiedDischargePort } from "@/lib/bols/portValidity";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
+import {useAuth} from "@/auth/AuthProvider";
+import {SECURE_COMPANY_EVIDENCE_ENABLED,getAuthorizedCompanyEvidencePage} from "@/api/harveyCompanyEvidence";
 import { ShieldCheck } from "lucide-react";
 
 /** Account Intelligence 2.0 — evidence-driven report, not AI-invented statistics.
@@ -33,13 +34,18 @@ const aggregate=(rows:DocRow[],field:keyof DocRow):Rank[]=>{
   const v=map.get(name)??{name,count:0,teu:0};v.count++;v.teu+=n(row.teu);map.set(name,v);}
  return [...map.values()].sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name)).slice(0,7);
 };
-export async function loadBriefFacts(companyKey:string):Promise<BriefFacts>{
+export async function loadBriefFacts(companyKey:string,orgId?:string|null):Promise<BriefFacts>{
  const key=companyKey.trim();
  if(!key || key.length>180)throw new Error("Valid shipment archive company key required");
  const [months,documents,provider]=await Promise.all([
   supabase.from("lit_company_time_series_monthly").select("year,month,shipments,teu").eq("company_id",key).order("year").order("month").limit(600),
-  supabase.from("lit_unified_shipments").select("bol_number,bol_date,shipper_name,origin_country,origin_port,destination_port,carrier_name,hs_code,product_description,transport_mode,ingest_source,teu")
-  .eq("company_id",key).order("bol_date",{ascending:false}).limit(500),
+  SECURE_COMPANY_EVIDENCE_ENABLED
+   ? (!orgId
+       ? Promise.reject(new Error("Active workspace required for Account Dossier evidence"))
+       : getAuthorizedCompanyEvidencePage<DocRow>("bols",key,orgId,0,50)
+           .then(result=>({data:result.rows,error:null})))
+   : supabase.from("lit_unified_shipments").select("bol_number,bol_date,shipper_name,origin_country,origin_port,destination_port,carrier_name,hs_code,product_description,transport_mode,ingest_source,teu")
+     .eq("company_id",key).order("bol_date",{ascending:false}).limit(500),
   supabase.from("lit_importyeti_company_snapshot").select("top_suppliers:parsed_summary->top_suppliers,updated_at").eq("company_id",key).maybeSingle(),
  ]);
  if(months.error)throw new Error("Monthly source: "+months.error.message);
@@ -57,8 +63,9 @@ export async function loadBriefFacts(companyKey:string):Promise<BriefFacts>{
   providerSuppliers,providerAsOf:((provider.data as any)?.updated_at??null),retrievedAt:new Date().toISOString()};
 }
 export function useBriefFacts(companyKey:string|null|undefined){
- return useQuery({queryKey:["account-dossier-v2",companyKey],enabled:!!companyKey,
-  queryFn:()=>loadBriefFacts(companyKey!),staleTime:5*60*1000,gcTime:15*60*1000,retry:1});
+ const {orgId}=useAuth();
+ return useQuery({queryKey:["account-dossier-v2",companyKey,orgId,SECURE_COMPANY_EVIDENCE_ENABLED],enabled:!!companyKey,
+  queryFn:()=>loadBriefFacts(companyKey!,orgId),staleTime:5*60*1000,gcTime:15*60*1000,retry:1});
 }
 function Ranking({title,rows,total,empty}:{title:string;rows:Rank[];total:number;empty:string}){
  return <div className="rounded-xl border border-slate-200 p-4">
