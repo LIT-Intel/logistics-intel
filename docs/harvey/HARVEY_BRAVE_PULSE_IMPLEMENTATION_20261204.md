@@ -20,6 +20,14 @@
 - `VITE_HARVEY_GENERAL_RESEARCH=true` is also required to enable empty-map conversational entry. With the build flag absent, Pulse retains its original search-first behavior.
 - Tool execution tests use a bounded user-scoped Supabase client stub; not a signed-in production query.
 
+## Verified historical port activity (new)
+- Harvey can now execute `historical_company_port_lanes` for explicit historical/recorded port questions about a named company, using the existing `lit_company_port_lanes` table and the caller's RLS-scoped client.
+- Returns source-reported exit port, entry port, historical shipment count and nullable TEU, with `reporting_window: null`. Never claims that refresh date equals shipment date.
+- Date-specific, last-12-month, current, air and domestic requests cannot use this tool. The dated BOL data is separate and still requires an independent verified period/port join before answering.
+- The model-derived company is normalized to an exact company key; unmatched records return an empty source-backed result, not fictional rows.
+- All company-discovery predicates must be supported and present in the original question. Industry, exclusions, rankings, count > 25 and similar constraints fail closed instead of being silently dropped.
+- Both real-data tools have pure Deno tests with stubbed user-scoped queries and injected failures.
+
 ## Safety
 - Read-only; user JWT, active organization check; no CRM writes, outbound sending, credit-consuming imports, or email.
 - No raw Brave data is inserted into freight tables.
