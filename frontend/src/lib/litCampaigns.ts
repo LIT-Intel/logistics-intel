@@ -45,9 +45,14 @@ export async function getLitCampaigns(): Promise<LitCampaign[]> {
     throw new Error("Not authenticated");
   }
 
+  const { resolveActiveOrgId } = await import("@/api/crm");
+  const orgId=await resolveActiveOrgId();
+  if(!orgId)throw new Error("No active organization");
   const { data, error } = await supabase
     .from("lit_campaigns")
     .select("*")
+    .eq("org_id",orgId)
+    .eq("is_sample",false)
     .order("created_at", { ascending: false });
 
   if (error) throw error;
