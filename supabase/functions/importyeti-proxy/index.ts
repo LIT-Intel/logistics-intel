@@ -2237,10 +2237,22 @@ Deno.serve(async (req: Request) => {
           }, { onConflict:"cache_key" });
           if (error) console.warn("[port-prospects] cache write", error.message);
         };
-        let options = await cacheRead("port-prospects:iy-entry-ports:v1");
+        let options = await cacheRead("port-prospects:iy-entry-ports:v2");
         if (!options) {
-          options = await loadPortOptions(iyGet);
-          await cacheWrite("port-prospects:iy-entry-ports:v1", options, 24*60*60*1000, "values/entry_ports");
+          const { data: canonicalAliases, error: aliasError } = await supabase
+            .from("lit_port_aliases")
+            .select("port_code,alias_normalized")
+            .eq("provider", "importyeti")
+            .in("port_code", ["USLAX", "USLGB"]);
+          if (aliasError) throw new Error("PORT_REGISTRY_UNAVAILABLE");
+          const knownNames: Record<"USLAX"|"USLGB",string[]> = { USLAX:[], USLGB:[] };
+          for (const row of canonicalAliases ?? []) {
+            if (row.port_code === "USLAX" || row.port_code === "USLGB") {
+              knownNames[row.port_code].push(row.alias_normalized);
+            }
+          }
+          options = await loadPortOptions(iyGet, knownNames);
+          await cacheWrite("port-prospects:iy-entry-ports:v2", options, 24*60*60*1000, "values/entry_ports");
         }
         if (resolvedAction === "port_options") {
           return jsonResponse({ ok:true, ports: options, source:"importyeti-values-entry_ports" });
