@@ -16,6 +16,8 @@ on:
       - "supabase/functions/_shared/harvey_source_quality.ts"
       - "supabase/functions/_shared/harvey_source_quality.test.ts"
       - "supabase/functions/_shared/harvey_research_search.ts"
+      - "supabase/functions/_shared/harvey_public_research_limits.ts"
+      - "supabase/functions/_shared/harvey_public_research_limits.test.ts"
       - "supabase/functions/harvey-copilot/index.ts"
       - "supabase/functions/harvey-public-research/**"
       - "frontend/src/api/harveyPublicResearch.ts"
@@ -55,6 +57,8 @@ jobs:
         run: deno test --no-config supabase/functions/_shared/harvey_shipment_gate.test.ts
       - name: Verify source-quality classifications
         run: deno test --no-config supabase/functions/_shared/harvey_source_quality.test.ts
+      - name: Verify public research workspace gate and provider failures
+        run: deno test --no-config supabase/functions/_shared/harvey_public_research_limits.test.ts
       - name: Typecheck Brave research Edge Function
         run: deno check --no-config supabase/functions/harvey-public-research/index.ts
       - name: Typecheck guarded Harvey copilot Edge Function
