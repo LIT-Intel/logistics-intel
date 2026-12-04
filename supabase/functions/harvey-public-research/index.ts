@@ -33,6 +33,18 @@ Deno.serve(async(req:Request)=>{
 
   const apiKey=Deno.env.get("LIT_SEARCH_API");
   if(!apiKey)return json({ok:false,error:"research_provider_unavailable"},503);
+  // Reserve per-user capacity before any chargeable provider request.
+  // Existing check_rate_limit RPC is a best-effort limiter; do not enable
+  // broad production rollout until atomic org quotas and caching are available.
+  const {data:allowed,error:quotaError}=await auth.admin.rpc("check_rate_limit",{
+    p_user_id:auth.user.id,
+    p_endpoint:"harvey-public-research",
+    p_max_requests:5,
+    p_window_minutes:60,
+  });
+  if(quotaError || typeof allowed!=="boolean")
+    return json({ok:false,error:"public_research_limit_unavailable"},503);
+  if(!allowed)return json({ok:false,error:"public_research_rate_limited"},429);
   const params=new URLSearchParams({q:question,count:"6",search_lang:"en",country:"us"});
   let response:Response;
   try{
