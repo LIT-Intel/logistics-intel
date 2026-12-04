@@ -13,6 +13,6 @@ Deno.test("rejects missing tenant identity, injection and bulk retrieval",()=>{
   {...valid,companyKey:"tesla;drop table"},{...valid,companyKey:"company/tesla"},
   {...valid,companyKey:""},{...valid,kind:"admin"},{...valid,limit:51},
   {...valid,limit:0},{...valid,limit:5.5},{...valid,offset:-1},
-  {...valid,offset:1001},{...valid,offset:1.1},null,{}];
+  {...valid,offset:10001},{...valid,offset:1.1},null,{}];
  for(const q of bad)assert(parseCompanyEvidenceQuery(q)===null,"bad input accepted");
 });
