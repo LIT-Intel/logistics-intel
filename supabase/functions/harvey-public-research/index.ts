@@ -42,7 +42,10 @@ Deno.serve(async(req:Request)=>{
       redirect:"error",signal:AbortSignal.timeout(9000),
     });
   }catch{return json({ok:false,error:"research_provider_timeout"},503);}
-  if(!response.ok)return json({ok:false,error:"research_provider_error",provider_status:response.status},503);
+  if(response.status===429)return json({ok:false,error:"research_provider_rate_limited"},429);
+  if(response.status===401||response.status===403)
+    return json({ok:false,error:"research_provider_unavailable"},503);
+  if(!response.ok)return json({ok:false,error:"research_provider_error"},503);
   let raw:unknown;
   try{raw=await response.json();}catch{return json({ok:false,error:"research_provider_invalid_response"},502);}
   const sources=normalizeBraveWeb(raw);
