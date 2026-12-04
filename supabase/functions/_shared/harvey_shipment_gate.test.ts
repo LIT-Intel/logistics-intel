@@ -1,0 +1,39 @@
+import {HARVEY_SHIPMENT_FEATURE,resolveHarveyShipmentGate} from "./harvey_shipment_gate.ts";
+const check=(ok:boolean,msg:string)=>{if(!ok)throw Error(msg)};
+const admin=(membership:any,ent:any,flag:any)=>{
+ const calls:string[]=[];
+ const mk=(response:any)=>({select(){return this},eq(k:string,v:string){calls.push(k+":"+v);return this},
+   async maybeSingle(){return response}});
+ return {calls,client:{
+   from(table:string){calls.push("table:"+table);return mk(table==="org_members"?membership:flag)},
+   rpc(name:string,args:any){calls.push("rpc:"+name);calls.push("args:"+JSON.stringify(args));return Promise.resolve(ent)},
+ }};
+};
+const ID="user-1",ORG="org-1";
+Deno.test("unauthenticated or inactive membership never reads other access tables",async()=>{
+ const a=admin({data:null,error:null},{data:{features:{[HARVEY_SHIPMENT_FEATURE]:true}},error:null},{data:{global_kill:false,rollout:100},error:null});
+ const result=await resolveHarveyShipmentGate(a.client,ID,ORG);
+ check(!result.activeOrg && !result.entitled && !result.featureEnabled,"unverified member granted access");
+ check(!a.calls.includes("rpc:get_entitlements"),"queried entitlements for nonmember");
+});
+Deno.test("missing plan feature fails closed despite permissive search access",async()=>{
+ const a=admin({data:{org_id:ORG},error:null},{data:{features:{search_access:true}},error:null},{data:{global_kill:false,rollout:100},error:null});
+ const result=await resolveHarveyShipmentGate(a.client,ID,ORG);
+ check(result.activeOrg && !result.entitled,"search_access incorrectly granted premium evidence");
+});
+Deno.test("requires plan feature true and explicit full rollout",async()=>{
+ for(const flag of [{data:null,error:null},{data:{global_kill:true,rollout:100},error:null},{data:{global_kill:false,rollout:50},error:null}]){
+   const a=admin({data:{org_id:ORG},error:null},{data:{features:{[HARVEY_SHIPMENT_FEATURE]:true}},error:null},flag);
+   const r=await resolveHarveyShipmentGate(a.client,ID,ORG);
+   check(!r.featureEnabled,"off/partial flag opened gate");
+ }
+ const a=admin({data:{org_id:ORG},error:null},{data:{features:{[HARVEY_SHIPMENT_FEATURE]:true}},error:null},{data:{global_kill:false,rollout:100},error:null});
+ const r=await resolveHarveyShipmentGate(a.client,ID,ORG);
+ check(r.activeOrg && r.entitled && r.featureEnabled,"fully provisioned access rejected");
+ check(a.calls.includes("rpc:get_entitlements"),"canonical entitlement RPC not called");
+});
+Deno.test("RPC errors fail closed",async()=>{
+ const a=admin({data:{org_id:ORG},error:null},{data:null,error:{message:"failed"}},{data:{global_kill:false,rollout:100},error:null});
+ const r=await resolveHarveyShipmentGate(a.client,ID,ORG);
+ check(!r.entitled && !r.featureEnabled,"RPC failure granted access");
+});
