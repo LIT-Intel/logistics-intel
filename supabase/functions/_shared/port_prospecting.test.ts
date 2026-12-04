@@ -80,3 +80,21 @@ Deno.test("a single port with 24 matched documents does not meet the 25 minimum"
  },ports,{providerUpdated:"08/04/2026"});
  assert(response.results.length===0,"Do not qualify by lifetime total_shipments");
 });
+
+Deno.test("accepts explicitly mapped provider port aliases only when returned by IY", async () => {
+ const mock = async (url: string) => ({
+   data: {data: url.includes("Los+Angeles") ? [
+     {entity:"The Port of Los Angeles, Los Angeles, California",shipments:2305},
+     {entity:"Dhl Los Angeles Hub, Ca",shipments:3},
+   ] : [
+     {entity:"Port of Long Beach, Long Beach, California",shipments:1004},
+     {entity:"Long Beach, Ny",shipments:17},
+   ]},
+ });
+ const ports=await loadPortOptions(mock,{
+   USLAX:["the port of los angeles, los angeles, california"],
+   USLGB:["port of long beach, long beach, california"],
+ });
+ assert(ports[0].candidates.length===1 && ports[0].candidates[0]==="The Port of Los Angeles, Los Angeles, California","incorrect provider LA alias");
+ assert(ports[1].candidates.length===1 && ports[1].candidates[0]==="Port of Long Beach, Long Beach, California","incorrect provider LB alias");
+});
