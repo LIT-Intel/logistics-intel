@@ -37,6 +37,9 @@ export async function executeDatedShipmentEvidence(
   const {data,error} = await userClient.from("lit_unified_shipments")
     .select("id,company_id,bol_number,bol_date,origin_port,destination_port,teu,transport_mode,ingest_source")
     .eq("company_id",input.companyKey)
+    // Deep-history ingestion currently maps arrival_date into bol_date.
+    // Exclude those records until upstream event-date provenance is corrected.
+    .eq("ingest_source","snapshot")
     .gte("bol_date",input.from+"T00:00:00Z")
     .lt("bol_date",input.toExclusive+"T00:00:00Z")
     .order("bol_date",{ascending:false})
@@ -44,7 +47,7 @@ export async function executeDatedShipmentEvidence(
   if (error) return {ok:false,error:"shipment_evidence_query_failed"};
   const records = (data ?? []) as Record<string,unknown>[];
   const rows = records.slice(0,limit).filter(r =>
-    r.company_id === input.companyKey && typeof r.id === "string" &&
+    r.company_id === input.companyKey && r.ingest_source === "snapshot" && typeof r.id === "string" &&
     typeof r.bol_date === "string" &&
     r.bol_date.slice(0,10) >= input.from && r.bol_date.slice(0,10) < input.toExclusive
   ).map(r => ({
@@ -75,7 +78,8 @@ export async function executeDatedShipmentEvidence(
     },
     evidence:{dataset:"lit_unified_shipments",source_date_field:"bol_date",
       period_start:input.from,period_end_exclusive:input.toExclusive,
-      company_key:input.companyKey,quality_status:"source_rows_not_independently_verified",
+      company_key:input.companyKey,quality_status:"snapshot_bol_date_source_not_independently_verified",
+      included_ingest_sources:["snapshot"],excluded_ingest_sources:["history"],
       quality_counts:{missing_teu:rows.filter(r=>r.teu_quality==="missing").length,
         missing_mode:rows.filter(r=>r.transport_mode_quality==="missing").length,
         unverified_destination_port:rows.filter(r=>r.destination_port_quality!==null).length}},
