@@ -40,6 +40,17 @@ Deno.serve(async(req:Request)=>{
 
   const apiKey=Deno.env.get("LIT_SEARCH_API");
   if(!apiKey)return json({ok:false,error:"research_provider_unavailable"},503);
+  // Cached public-web responses avoid a second chargeable Brave request.
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(question.toLowerCase()));
+  const queryHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+  const {data:cached,error:cacheError}=await auth.admin.rpc("lit_harvey_brave_cache_get",{
+    p_org_id:member.org_id,p_query_sha256:queryHash,
+  });
+  // Missing cache RPC (pending migration) must never trigger a paid fallback.
+  if(cacheError)return json({ok:false,error:"public_research_limit_unavailable"},503);
+  if(cached && typeof cached==="object" &&
+      cached.mode==="public_web_research" && Array.isArray(cached.sources))
+    return json({...cached,cache_hit:true});
   // Reserve per-user capacity before any chargeable provider request.
   // Existing check_rate_limit RPC is a best-effort limiter; do not enable
   // broad production rollout until atomic org quotas and caching are available.
@@ -79,7 +90,7 @@ Deno.serve(async(req:Request)=>{
   let raw:unknown;
   try{raw=await response.json();}catch{return json({ok:false,error:"research_provider_invalid_response"},502);}
   const sources=normalizeBraveWeb(raw);
-  return json({
+  const payload={
     ok:true,mode:"public_web_research",query:question,
     as_of:new Date().toISOString(),sources,
     summary:sources.length
@@ -89,5 +100,11 @@ Deno.serve(async(req:Request)=>{
     limitations:["Public-web mentions are not proof of shipment volumes, active customers, current carrier contracts, or freight movement."],
     suggested_next_steps:["Compare these sources against the company's LIT shipment profile","Narrow the search by company, location or freight mode"],
     read_only:true,
+  };
+  const {error:cacheWriteError}=await auth.admin.rpc("lit_harvey_brave_cache_put",{
+    p_org_id:member.org_id,p_query_sha256:queryHash,p_response:payload,
   });
+  if(cacheWriteError)
+    console.error("[harvey-public-research] cache_write_failed",{code:cacheWriteError.code??null});
+  return json({...payload,cache_hit:false});
 });
