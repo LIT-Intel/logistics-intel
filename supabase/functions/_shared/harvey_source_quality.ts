@@ -11,13 +11,13 @@ const clean = (v:unknown):string|null => typeof v==="string" && v.trim() ? v.tri
 export function classifyPort(value:unknown, portCode:unknown=null) {
   const raw=clean(value);
   const code=clean(portCode);
-  if(!raw)return {value:null,verified_port:false,reason:"missing_port"};
+  if(!raw)return {value:null,source_port_code_present:false,reason:"missing_port"};
   if(nonPortDestinations.has(raw.toLowerCase().replace(/\s+/g," ")))
-    return {value:raw,verified_port:false,reason:"country_or_generic_location"};
-  // A name by itself is not sufficient proof that a value is an actual seaport.
+    return {value:raw,source_port_code_present:false,reason:"country_or_generic_location"};
+  // A properly formatted source port code is useful evidence, not proof of true port identity.
   if(code && /^[A-Z]{2}[A-Z0-9]{3}$/.test(code.toUpperCase()))
-    return {value:raw,verified_port:true,reason:null};
-  return {value:raw,verified_port:false,reason:"unverified_port_name"};
+    return {value:raw,source_port_code_present:true,reason:null};
+  return {value:raw,source_port_code_present:false,reason:"unverified_port_name"};
 }
 export function classifyTeu(value:unknown) {
   if(value===null || value===undefined || value==="")
