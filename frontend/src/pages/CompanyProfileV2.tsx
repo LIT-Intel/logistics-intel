@@ -350,6 +350,8 @@ const VISIBLE_TABS = [
   // fetch, every number traceable to its rows via the Data-trace drawer.
   { id: "overview", label: "Overview", Icon: LayoutDashboard },
   { id: "lanes", label: "Trade Lanes", Icon: Route },
+  // Keep the lead-enrichment workflow next to the shipment intelligence.
+  { id: "contacts", label: "Contacts", Icon: Users },
   { id: "history", label: "Lane History", Icon: History },
   { id: "supply", label: "Supply Chain", Icon: Workflow },
   // Trade Graph — the relationship view (suppliers ↔ competitors ↔ forwarders
@@ -361,7 +363,6 @@ const VISIBLE_TABS = [
   // graph is now the supplier surface, with the supplier→other-importers
   // pivot the old tab never had. ?tab=suppliers deep links remap to graph.
   { id: "live", label: "Pulse LIVE", Icon: Radio },
-  { id: "contacts", label: "Contacts", Icon: Users },
   { id: "activity", label: "Activity", Icon: Activity },
   { id: "inbox", label: "Inbox", Icon: Inbox },
 ] as const;
@@ -603,10 +604,12 @@ function CompanyTabsRow({
                 "font-display inline-flex shrink-0 snap-start items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-[12.5px] font-semibold transition-colors sm:px-3.5",
                 active
                   ? "border-blue-500 text-blue-700"
-                  : "border-transparent text-slate-500 hover:text-slate-700",
+                  : t.id === "contacts"
+                    ? "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 hover:text-blue-800"
+                    : "border-transparent text-slate-500 hover:text-slate-700",
               ].join(" ")}
             >
-              <Icon className="h-3 w-3" />
+              <Icon className={t.id === "contacts" ? "h-3.5 w-3.5" : "h-3 w-3"} aria-hidden="true" />
               {t.label}
             </button>
           );
