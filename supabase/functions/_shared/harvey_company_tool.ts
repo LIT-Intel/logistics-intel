@@ -32,6 +32,8 @@ export function selectCompanyTool(plan:ResearchPlan,question=""):DirectoryToolPl
   if(/\b(?:import\w*|export\w*|shipments?|bols?|teu|ports?|carriers?|freight|air cargo|lcl|fcl|ocean|forwarders?|tradelanes?|trade lanes?|containers?|incumbents?|truckloads?)\b/i.test(question))return null;
   if(/\bgeorgia\s*(?:country|republic)|(?:country|republic)\s+of\s+georgia\b/i.test(question))return null;
   const company=plan.company?.trim().slice(0,120)||null;
+  // Reject wildcard-only and control-character names rather than searching every company.
+  if(company && (!/[a-z0-9]/i.test(company) || /[\x00-\x1f\x7f]/.test(company)))return null;
   const state=exactState(plan.geography);
   if(!company&&!state)return null;
   if(plan.geography&&!state)return null;
@@ -52,7 +54,11 @@ export async function executeDirectoryCompanySearch(userClient:any,plan:Director
   let q=userClient.from("lit_company_directory")
     .select("id,company_name,city,state,industry,company_type,website,source")
     .eq("is_active",true).order("company_name",{ascending:true});
-  if(plan.company)q=q.ilike("company_name","%"+plan.company.replace(/[%_\\]/g,"")+"%");
+  if(plan.company){
+    const term=plan.company.replace(/[%_\\]/g,"").trim();
+    if(!term || !/[a-z0-9]/i.test(term))return {ok:false,error:"invalid_company_filter"};
+    q=q.ilike("company_name","%"+term+"%");
+  }
   if(plan.state)q=q.ilike("state",plan.state);
   const {data,error}=await q.limit(plan.limit+1);
   if(error)return {ok:false,error:"directory_query_failed"};
