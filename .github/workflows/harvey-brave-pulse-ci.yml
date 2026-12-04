@@ -9,6 +9,8 @@ on:
       - "supabase/functions/_shared/harvey_company_tool.test.ts"
       - "supabase/functions/_shared/harvey_historical_port_tool.ts"
       - "supabase/functions/_shared/harvey_historical_port_tool.test.ts"
+      - "supabase/functions/_shared/harvey_dated_shipments.ts"
+      - "supabase/functions/_shared/harvey_dated_shipments.test.ts"
       - "supabase/functions/_shared/harvey_research_search.ts"
       - "supabase/functions/harvey-copilot/index.ts"
       - "supabase/functions/harvey-public-research/**"
@@ -42,6 +44,8 @@ jobs:
         run: deno test --no-config supabase/functions/_shared/harvey_company_tool.test.ts
       - name: Verify historical source-port boundaries
         run: deno test --no-config supabase/functions/_shared/harvey_historical_port_tool.test.ts
+      - name: Verify guarded dated shipment evidence
+        run: deno test --no-config supabase/functions/_shared/harvey_dated_shipments.test.ts
       - name: Typecheck Brave research Edge Function
         run: deno check --no-config supabase/functions/harvey-public-research/index.ts
       - uses: actions/setup-node@v4
