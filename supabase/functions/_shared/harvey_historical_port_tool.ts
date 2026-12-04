@@ -1,4 +1,4 @@
-import { classifyPort, classifyTeu } from "./harvey_source_quality.ts";
+import { classifyPort, classifyTeu, verifiedPortCodes } from "./harvey_source_quality.ts";
 import type {ResearchPlan} from "./harvey_intent_planner.ts";
 
 export type HistoricalPortToolPlan={
@@ -35,10 +35,12 @@ export async function executeHistoricalPortTool(userClient:any,plan:HistoricalPo
     .order("shipments",{ascending:false}).limit(plan.limit+1);
   if(error)return {ok:false,error:"historical_port_query_failed"};
   const records=(data??[]) as Record<string,unknown>[];
+  const knownCodes=await verifiedPortCodes(userClient,records.slice(0,plan.limit).map(r=>r.entry_port_code));
   const rows=records.slice(0,plan.limit).filter(r=>r.exit_port&&r.entry_port).map(r=>({
     exit_port:t(r.exit_port),exit_port_country:t(r.exit_port_country),
     entry_port:t(r.entry_port),entry_port_code:t(r.entry_port_code,16),
-    entry_port_quality:classifyPort(r.entry_port,r.entry_port_code).reason,
+    entry_port_quality:knownCodes.has(String(r.entry_port_code ?? "").toUpperCase())
+      ? "verified_registry_code" : classifyPort(r.entry_port,r.entry_port_code).reason ?? "code_not_verified_in_registry",
     historical_recorded_shipments:Number.isFinite(Number(r.shipments))?Number(r.shipments):null,
     historical_reported_teu:classifyTeu(r.teu).value,
     historical_teu_quality:classifyTeu(r.teu).status,
@@ -64,8 +66,9 @@ export async function executeHistoricalPortTool(userClient:any,plan:HistoricalPo
       source_fields:["company_id","exit_port","exit_port_country","entry_port","entry_port_code","shipments","teu","updated_at"],
       metric_scope:"historical_company_port_pair_aggregate",reporting_window:null,
       quality_status:"historical_source_aggregate",
-      port_code_coverage:{with_well_formed_source_code:rows.filter(r=>r.entry_port_quality===null).length,
-        without_well_formed_source_code:rows.filter(r=>r.entry_port_quality!==null).length}},
+      port_code_coverage:{verified_registry_codes:rows.filter(r=>r.entry_port_quality==="verified_registry_code").length,
+        with_well_formed_source_code:rows.filter(r=>r.entry_port_quality==="code_not_verified_in_registry").length,
+        without_well_formed_source_code:rows.filter(r=>r.entry_port_quality==="unverified_port_name" || r.entry_port_quality==="missing_port" || r.entry_port_quality==="country_or_generic_location").length}},
     suggestions:["Open the Company Profile's U.S. Port Activity for exact filters",
       "Compare the company's separate dated BOL activity without assigning ports to those BOLs"],
     read_only:true,crm_actions_executed:false,
