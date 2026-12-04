@@ -12,7 +12,7 @@ import React from "react";
 import { Maximize2 } from "lucide-react";
 import AppLaneMap from "@/components/LaneMap";
 import type { GlobeLane } from "@/components/GlobeCanvas";
-import { COUNTRY_CENTROIDS, destCoords } from "../../data/geo";
+import { COUNTRY_CENTROIDS, destCoords, portCoords } from "../../data/geo";
 import type { ProfileView } from "../../data/selectors";
 import { EASE_OUT, FONT_DISPLAY, FONT_MONO, Overline, ShareBar } from "../ui";
 
@@ -27,26 +27,29 @@ export function toGlobeLanes(lanes: ProfileView["lanes"]): GlobeLane[] {
     // the destination country's CENTROID, visibly labeled illustrative.
     const dc = (l.key.split("-")[1] || "US").toUpperCase();
     const hasVerifiedEntry = Boolean(l.dPort && l.dPort !== "—");
-    const o = COUNTRY_CENTROIDS[l.oc] ?? null;
-    const d = hasVerifiedEntry ? destCoords(l.dPort, dc) : (COUNTRY_CENTROIDS[dc] ?? null);
+    const historicalOrigin=l.historicalOriginPort ? portCoords(l.historicalOriginPort) : null;
+    const historicalEntry=l.historicalEntryPort ? portCoords(l.historicalEntryPort) : null;
+    const historicalMatched=Boolean(historicalOrigin && historicalEntry);
+    const o = historicalMatched ? historicalOrigin : COUNTRY_CENTROIDS[l.oc] ?? null;
+    const d = historicalMatched ? historicalEntry : hasVerifiedEntry ? destCoords(l.dPort, dc) : (COUNTRY_CENTROIDS[dc] ?? null);
     if (!o || !d) continue;
     out.push({
       id: l.key,
-      from: l.origin || l.oc,
-      to: hasVerifiedEntry ? l.dPort : dc + " (illustrative country destination)",
+      from: historicalMatched ? l.historicalOriginPort + " (historical route)" : l.origin || l.oc,
+      to: historicalMatched ? l.historicalEntryPort + " (historical route)" : hasVerifiedEntry ? l.dPort : dc + " (illustrative country destination)",
       coords: [
         [o[1], o[0]],
         [d[1], d[0]],
       ],
       shipments: l.shipmentsN,
       fromMeta: {
-        label: (l.origin || l.oc) + " (illustrative country origin)",
+        label: historicalMatched ? l.historicalOriginPort + " (historical route, not dated BOL)" : (l.origin || l.oc) + " (illustrative country origin)",
         countryCode: l.oc,
         countryName: l.origin || undefined,
         coords: [o[1], o[0]],
       },
       toMeta: {
-        label: hasVerifiedEntry ? l.dPort : "U.S. country centroid · arrival port unknown",
+        label: historicalMatched ? l.historicalEntryPort + " (historical route, not dated BOL)" : hasVerifiedEntry ? l.dPort : "U.S. country centroid · arrival port unknown",
         countryCode: dc,
         countryName: dc === "US" ? "United States" : undefined,
         coords: [d[1], d[0]],
@@ -122,7 +125,7 @@ export function LaneMap({
 
       {!view.lanes.every(l=>Boolean(l.dPort)) && (
         <div className="absolute bottom-4 right-4 z-[510] max-w-[280px] rounded-lg border border-white/20 bg-slate-950/85 px-3 py-2 text-[11px] leading-snug text-slate-100 shadow-lg">
-          <strong>Illustrative country corridors.</strong> Exact ocean origin and arrival ports are not identified on every dated BOL. Map endpoints are country reference points, not verified terminal locations.
+          <strong>Route evidence:</strong> Named port endpoints use the company’s recorded historical ocean lanes when available; other endpoints show illustrative country corridors. Neither identifies the arrival port of individual dated BOLs.
         </div>
       )}
 
