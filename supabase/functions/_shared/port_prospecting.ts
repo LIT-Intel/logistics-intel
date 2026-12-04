@@ -110,7 +110,7 @@ export async function searchPortProspects(
       // An import record has one entry_port value, therefore counts from
       // distinct exact port filters are additive for the same company.
       existing.matchedDocuments += quantity;
-      existing.portActivity.push({ id: port.id, providerPortName: selected[port.id], matchedDocuments: quantity });
+      existing.portActivity.push({ id: port.id, portCode: port.id, portName: TARGETS[port.id as PortAlias].label, providerPortName: selected[port.id], matchedDocuments: quantity });
       map.set(identity, existing);
     }
   }
@@ -125,7 +125,7 @@ export async function searchPortProspects(
     page, pageSize,
     totalWithinFetchedWindow: qualified.length,
     exhaustive: perPort.every(p => typeof p.payload?.data?.totalCompanies === "number" && p.payload.data.totalCompanies <= p.items.length),
-    providerTotalByPort: perPort.map(p => ({ id:p.id, totalCompanies: p.payload?.data?.totalCompanies ?? null, scanned:p.items.length })),
+    providerTotalByPort: perPort.map(p => ({ id:p.id, portCode:p.id, portName:TARGETS[p.id].label, totalCompanies: p.payload?.data?.totalCompanies ?? null, scanned:p.items.length })),
     window: { startDate: start.toISOString().slice(0,10), endDate: updated },
     providerUpdatedAt: requestMeta?.providerUpdated ?? null,
     retrievedAt: new Date().toISOString(),
