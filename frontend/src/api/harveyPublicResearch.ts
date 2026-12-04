@@ -27,3 +27,21 @@ export async function researchPublicWeb(question:string):Promise<HarveyPublicRes
     : "Brave research is currently unavailable. Your Pulse shipment results have not changed.");
   return data as HarveyPublicResearch;
 }
+
+/** Read-only general Harvey research: source-backed historical directory
+ * or interpretation-only plan if no verified execution tool exists. */
+export async function interpretHarveyQuestion(question:string, previousQuestion?:string):Promise<string> {
+  const history=previousQuestion?[{role:"user",content:previousQuestion.slice(0,500)}]:[];
+  const {data,error}=await supabase.functions.invoke("harvey-copilot",{
+    body:{action:"research_search",question:question.trim(),history},
+  });
+  if(error || !data)throw new Error("Harvey research is currently unavailable.");
+  if(!data.ok) return data.clarification || "I can interpret that request, but a verified data tool is not available yet.";
+  const text=[data.summary?.explanation,
+    ...(Array.isArray(data.rows)?data.rows.slice(0,15).map((r:Record<string,unknown>,i:number)=>
+      (i+1)+". "+String(r.company_name||"Unnamed company")+" — "+[r.city,r.state].filter(Boolean).join(", ")):[]),
+    ...(data.summary?.caveats??[]).slice(0,2).map((x:string)=>"Coverage: "+x),
+    ...(data.suggestions??[]).slice(0,2).map((x:string)=>"Next: "+x),
+  ].filter(Boolean).join("\n\n");
+  return text || "The question was interpreted, but no verified result is available.";
+}
