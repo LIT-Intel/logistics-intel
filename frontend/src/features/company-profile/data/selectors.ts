@@ -70,7 +70,7 @@ export function match(
   for (const d of DIMS) {
     if (d === skip) continue;
     const v = st.f[d];
-    if (v && v.length && !v.includes(r[d] as string)) return false;
+    if (v && v.length && !v.includes(String(r[d] ?? ""))) return false;
   }
   return true;
 }
@@ -173,7 +173,8 @@ function datasetMeta(ds: ShipmentDataset): DatasetMeta {
     const origin = top(laneOrigin.get(k)) || oc;
     laneOc.set(k, oc);
     laneOriginOut.set(k, origin);
-    laneLabel.set(k, origin + " → " + (dc || "US"));
+    const verified = top(laneDPort.get(k));
+    laneLabel.set(k, origin + " → " + (verified || (dc === "US" ? "U.S. · arrival port unverified" : dc + " · port unverified")));
     lanePorts.set(k, { oPort: top(laneOPort.get(k)), dPort: top(laneDPort.get(k)) });
   }
   const meta: DatasetMeta = {
@@ -309,6 +310,8 @@ export interface ProfileView {
   rbTicks: any[];
   lanes: (FacetItemVM & { oc: string; origin: string; oPort: string; dPort: string })[];
   carriers: FacetItemVM[];
+  originLocalities: FacetItemVM[];
+  entryPorts: FacetItemVM[];
   suppliers: FacetItemVM[];
   products: FacetItemVM[];
   ctypes: (FacetItemVM & { checkable: true })[];
@@ -603,14 +606,14 @@ export function computeView(ds: ShipmentDataset, st: ProfileState, A: ProfileAct
     const g: Record<string, { key: string; shipments: number; teu: number; spend: number; containers: number }> = {};
     for (const r of rows) {
       const key = r[dim] as string | null;
-      if (key == null) continue;
+      if (key == null || key === "") continue;
       const o = g[key] || (g[key] = { key, shipments: 0, teu: 0, spend: 0, containers: 0 });
       o.shipments++; o.teu += r.teu; o.spend += r.spend; o.containers += r.containers;
     }
     const pg: Record<string, number> = {};
     if (hasPrior) for (const r of ROWS) if (match(r, pst, dim) && (dim !== "ctype" || r.ctype != null)) {
       const key = r[dim] as string | null;
-      if (key != null) pg[key] = (pg[key] || 0) + mv(r);
+      if (key != null && key !== "") pg[key] = (pg[key] || 0) + mv(r);
     }
     const arr = Object.values(g)
       .map((x) => ({ ...x, val: metric === "shipments" ? x.shipments : x[metric] }))
@@ -663,15 +666,28 @@ export function computeView(ds: ShipmentDataset, st: ProfileState, A: ProfileAct
 
   const lanes = facet("lane", (k) => {
     const p = meta.lanePorts.get(k);
-    return p && p.oPort ? p.oPort + " → " + (p.dPort || "US") : "";
-  }).map((l) => ({
-    ...l,
-    oc: meta.laneOc.get(l.key) ?? l.key.split("-")[0],
-    origin: meta.laneOrigin.get(l.key) ?? l.key,
-    oPort: meta.lanePorts.get(l.key)?.oPort ?? "",
-    dPort: meta.lanePorts.get(l.key)?.dPort ?? "",
-  }));
+    return p && p.oPort ? p.oPort + " (source locality) → " + (p.dPort || "arrival port unverified") : "Origin locality unavailable → arrival port unverified";
+  }).map((l) => {
+    const subset=cur.filter(r=>r.lane===l.key);
+    const observedPorts=[...new Set(subset.map(r=>r.entryPort).filter(Boolean))];
+    const allPortVerified=subset.length>0 && subset.every(r=>Boolean(r.entryPort));
+    const arrived=allPortVerified&&observedPorts.length===1 ? observedPorts[0] : "U.S. (arrival port unverified or mixed)";
+    const origins=[...new Set(subset.map(r=>r.originLocality).filter(Boolean))];
+    const locality=st.f.originLocality?.length===1 ? st.f.originLocality[0] : origins[0]??"";
+    const origin=meta.laneOrigin.get(l.key) ?? l.key;
+    return {
+      ...l,
+      label:origin+" → "+arrived,
+      sub:locality ? locality+" (supplier locality) → "+arrived : "Arrival port unverified",
+      oc: meta.laneOc.get(l.key) ?? l.key.split("-")[0],
+      origin,
+      oPort:locality,
+      dPort:allPortVerified&&observedPorts.length===1 ? observedPorts[0] : "",
+    };
+  });
   const carriers = facet("carrier", (k) => k);
+  const originLocalities = facet("originLocality");
+  const entryPorts = facet("entryPort");
   const suppliers = facet("supplier", (k) => {
     const row = ROWS.find((r) => r.supplier === k);
     return row ? row.origin : "";
@@ -815,7 +831,7 @@ export function computeView(ds: ShipmentDataset, st: ProfileState, A: ProfileAct
     S, pS, kpis, targets,
     pinnedKpis: kpis.filter((k) => k.pinned),
     timeline, years, brush, cadence, readout, rbTicks,
-    lanes, carriers, suppliers, products, ctypes, ctypeCoverage,
+    lanes, carriers, originLocalities, entryPorts, suppliers, products, ctypes, ctypeCoverage,
     tokens, hasTokens: tokens.length > 0, presets, metrics, recent,
     traceOpen: !!st.trace, traceRows, traceTitle, traceSum, traceSumN, traceNote,
     heat, hmMonths, story, nMonths, periodLabel, priorLabel, unitM,
@@ -841,7 +857,7 @@ function matchFacets(r: ShipmentRow, st: ProfileState, skips: DimKey[]): boolean
   for (const d of DIMS) {
     if (skips.includes(d)) continue;
     const v = st.f[d];
-    if (v && v.length && !v.includes(r[d] as string)) return false;
+    if (v && v.length && !v.includes(String(r[d] ?? ""))) return false;
   }
   return true;
 }
@@ -936,11 +952,15 @@ export function computeLanes(ds: ShipmentDataset, st: ProfileState, A: ProfileAc
       const pc = p1 ? (val - p1) / p1 : null;
       const tone = deltaTone(pc);
       const active = sel.includes(laneId);
-      const ports = meta.lanePorts.get(laneId);
+      const observedPorts=[...new Set(rs.map(r=>r.entryPort).filter(Boolean))];
+      const fullyVerified=rs.length>0&&rs.every(r=>Boolean(r.entryPort));
+      const arrival=fullyVerified&&observedPorts.length===1?observedPorts[0]:"U.S. (arrival port unverified or mixed)";
+      const sourceLocality=st.f.originLocality?.length===1 ? st.f.originLocality[0]
+        : rs.find(r=>r.originLocality)?.originLocality??"";
       return {
         key: laneId,
-        label: meta.laneLabel.get(laneId) ?? laneId,
-        route: ports && ports.oPort ? ports.oPort + " → " + (ports.dPort || "US") : "",
+        label: (meta.laneOrigin.get(laneId)??laneId.split("-")[0]) + " → " + arrival,
+        route: sourceLocality ? sourceLocality + " (supplier locality) → " + arrival : "Source locality unavailable → " + arrival,
         oc: meta.laneOc.get(laneId) ?? laneId.split("-")[0],
         color: meta.laneColor.get(laneId) ?? PALETTE[0],
         val, valN: val, valFmt: fmtM(val), p1, p2,
@@ -995,7 +1015,7 @@ export function computeLanes(ds: ShipmentDataset, st: ProfileState, A: ProfileAc
   // domestic leg: loads per port of entry (Σ containers, LCL counts 1)
   const dg: Record<string, { port: string; shipments: number; loads: number }> = {};
   cur.forEach((r) => {
-    const port = r.dPort || "Unknown port";
+    const port = r.dPort || "Arrival port unverified";
     const o = dg[port] || (dg[port] = { port, shipments: 0, loads: 0 });
     o.shipments++;
     o.loads += r.containers || 1;

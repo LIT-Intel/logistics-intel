@@ -210,7 +210,9 @@ export function normalizeUnifiedShipments(
       oc,
       dc,
       oPort: clean(r.origin_port),
-      dPort: isVerifiedDischargePort(r.destination_port, r.ingest_source) ? clean(r.destination_port) : "—",
+      originLocality: clean(r.origin_port),
+      dPort: isVerifiedDischargePort(r.destination_port, r.ingest_source) ? clean(r.destination_port) : "",
+      entryPort: isVerifiedDischargePort(r.destination_port, r.ingest_source) ? clean(r.destination_port) : "",
       carrier: scac || "—",
       carrierName: clean(r.carrier_name) || scac || "Unknown carrier",
       mode: isLcl ? "LCL" : r.lcl === false || clean(r.load_type).toUpperCase() === "FCL" ? "FCL" : "Unknown",
@@ -273,7 +275,9 @@ export function normalizeRecentBols(
       oc,
       dc,
       oPort: clean(b.origin),
-      dPort: "—", // Snapshot destination names are not validated ocean discharge ports.
+      originLocality: clean(b.origin),
+      dPort: "", // Snapshot destinations are consignee addresses, not verified ocean ports.
+      entryPort: "",
       carrier: scac || "—",
       carrierName: clean(b.carrier_name) || scac || "Unknown carrier",
       mode: isLcl ? "LCL" : b.lcl === false ? "FCL" : "Unknown",

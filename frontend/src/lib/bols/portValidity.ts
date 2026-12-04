@@ -11,7 +11,31 @@ const invalid=new Set([
  "south korea","korea","thailand","sri lanka","germany","france",
  "united kingdom","unknown","not available","n/a","—","-",
 ]);
-const inland=new Set(["atlanta","brookhaven","conyers","marietta","smyrna","doraville"]);
+// A history row can still contain an INLAND delivery location (Atlanta,
+// El Monte, Wilmer, etc). A history label alone is not proof of a seaport.
+// Exact known U.S. ocean gateways below come from observed source names;
+// unknown strings stay unverified rather than being guessed as ports.
+const verifiedUSSeaports = [
+ /^los angeles(?:,? (?:ca|california))?$/i,
+ /^long beach(?:,? (?:ca|california))?$/i,
+ /^savannah(?:,? (?:ga|georgia))?$/i,
+ /^charleston(?:,? (?:s\.?c\.?|south carolina))?$/i,
+ /^houston(?:,? (?:tx|texas))?$/i,
+ /^seattle(?:,? (?:wa|washington))?$/i,
+ /^tacoma(?:,? (?:wa|washington))?$/i,
+ /^newark(?:,? (?:nj|new jersey))?$/i,
+ /^oakland(?:,? (?:ca|california))?$/i,
+ /^boston(?:,? (?:mass\.?|ma|massachusetts))?$/i,
+ /^norfolk(?:,? (?:va|virginia))?$/i,
+ /^new york(?:,? (?:ny|new york))?$/i,
+ /^new york\/newark area,? newark,? new jersey$/i,
+ /^port everglades(?:,? (?:fl|florida))?$/i,
+ /^miami(?:,? (?:fl|florida))?$/i,
+ /^jacksonville(?:,? (?:fl|florida))?$/i,
+ /^baltimore(?:,? (?:md|maryland))?$/i,
+ /^port of los angeles, los angeles, california$/i,
+ /^port of long beach, long beach, california$/i,
+];
 export function normalizedDestination(value:unknown):string|null{
  if(typeof value!=="string")return null;
  const s=value.trim().replace(/\s+/g," ");
@@ -20,7 +44,7 @@ export function normalizedDestination(value:unknown):string|null{
 }
 export function isVerifiedDischargePort(value:unknown,ingestSource:unknown):boolean{
  const name=normalizedDestination(value);
- return Boolean(name&&ingestSource==="history"&&!inland.has(name!.toLowerCase()));
+ return Boolean(name && ingestSource==="history" && verifiedUSSeaports.some(pattern=>pattern.test(name.replace(/\.+$/,""))));
 }
 export function hasOnlyGenericDestination(value:unknown):boolean{
  return normalizedDestination(value)===null;
