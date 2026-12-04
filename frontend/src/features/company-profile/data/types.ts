@@ -8,15 +8,17 @@
  */
 
 export type Metric = "shipments" | "teu" | "spend";
-export type DimKey = "lane" | "carrier" | "supplier" | "product" | "ctype";
+export type DimKey = "lane" | "carrier" | "supplier" | "product" | "ctype" | "originLocality" | "entryPort";
 
-export const DIMS: DimKey[] = ["lane", "carrier", "supplier", "product", "ctype"];
+export const DIMS: DimKey[] = ["lane", "carrier", "supplier", "product", "ctype", "originLocality", "entryPort"];
 export const DIM_LABEL: Record<DimKey, string> = {
   lane: "Lane",
   carrier: "Carrier",
   supplier: "Supplier",
   product: "Product",
   ctype: "Equipment",
+  originLocality: "Origin city / locality",
+  entryPort: "Verified U.S. arrival port",
 };
 
 /** Normalized bill-of-lading row. Built by `normalizeShipments` from
@@ -32,6 +34,10 @@ export interface ShipmentRow {
   dc: string; // "US"
   oPort: string;
   dPort: string;
+  /** Exact supplier source locality, not necessarily an ocean loading port. */
+  originLocality: string;
+  /** Verified arrival port name (empty when unknown). */
+  entryPort: string;
   carrier: string; // SCAC, e.g. "CMDU"
   carrierName: string; // display name, e.g. "CMA CGM"
   mode: "FCL" | "LCL" | "Unknown";
