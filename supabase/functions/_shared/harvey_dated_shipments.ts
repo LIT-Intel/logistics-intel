@@ -25,7 +25,8 @@ export function validateDatedShipmentRequest(input: DatedShipmentRequest, today 
   if (new Date(from).toISOString().slice(0,10) !== input.from ||
       new Date(to).toISOString().slice(0,10) !== input.toExclusive) return false;
   const days = (to - from) / 86400000;
-  return days >= 1 && days <= 366 && from <= today.getTime() &&
+  const tomorrowUtc = Date.parse(today.toISOString().slice(0,10)+"T00:00:00Z") + 86400000;
+  return days >= 1 && days <= 366 && from <= today.getTime() && to <= tomorrowUtc &&
     (input.limit === undefined || (Number.isInteger(input.limit) && input.limit >= 1 && input.limit <= 25));
 }
 export async function executeDatedShipmentEvidence(
