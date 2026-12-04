@@ -14,12 +14,20 @@ Deno.serve(async(req:Request)=>{
   const auth=await requireUser(req);
   if(auth instanceof Response)return auth;
   const {data:member,error:memberError}=await auth.admin.from("org_members")
-    .select("org_id").eq("user_id",auth.user.id).eq("status","active").limit(1).maybeSingle();
+    .select("org_id").eq("user_id",auth.user.id).eq("status","active")
+    .order("joined_at",{ascending:true}).limit(1).maybeSingle();
   if(memberError||!member?.org_id)return json({ok:false,error:"active_organization_required"},403);
 
   const {data:flag,error:flagError}=await auth.admin.from("lit_feature_flags")
     .select("global_kill,rollout").eq("key","harvey_brave_research_v1").maybeSingle();
   if(flagError||!flag||flag.global_kill!==false||Number(flag.rollout)!==100)
+    return json({ok:false,error:"public_research_not_enabled"},403);
+
+  // No public rollout until an operator explicitly names eligible workspaces.
+  // The allowlist is server-only; never expose it or infer permission from JWT user metadata.
+  const eligibleOrgs=new Set((Deno.env.get("HARVEY_BRAVE_ALLOWED_ORGS")??"")
+    .split(",").map(v=>v.trim()).filter(Boolean));
+  if(!eligibleOrgs.has(String(member.org_id)))
     return json({ok:false,error:"public_research_not_enabled"},403);
 
   let input:unknown;
