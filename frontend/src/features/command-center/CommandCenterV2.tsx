@@ -153,40 +153,9 @@ export default function CommandCenterV2({ initialTab }: CommandCenterV2Props) {
   const { loading, historyLoading, accounts, contacts, owners } = useCommandCenterData();
   const { st, A } = useCCState();
 
-  // ── Auto-seed onboarding examples (once per browser session) ─────────
-  // Non-blocking, fire-and-forget. On a fresh seed (seeded===true) invalidate
-  // the two queries behind useCommandCenterData — the saved-companies dataset
-  // (["dash-saved-companies"], reused by useDashboardData) and the contacts
-  // feed (["cc-contacts", …]) — so the examples appear without a manual
-  // refresh. Errors are swallowed quietly; render is never blocked.
-  useEffect(() => {
-    if (sampleSeedTried) return;
-    let already = false;
-    try {
-      already = sessionStorage.getItem(SEED_SESSION_KEY) === "1";
-    } catch {
-      /* private mode — module flag still guards this tab */
-    }
-    if (already) {
-      sampleSeedTried = true;
-      return;
-    }
-    sampleSeedTried = true;
-    try {
-      sessionStorage.setItem(SEED_SESSION_KEY, "1");
-    } catch {
-      /* ignore */
-    }
-    void seedSampleData()
-      .then((res) => {
-        if (res.seeded) {
-          void queryClient.invalidateQueries({ queryKey: ["dash-saved-companies"] });
-          void queryClient.invalidateQueries({ queryKey: ["cc-contacts"] });
-        }
-      })
-      .catch((e) => console.debug("[command-center] sample seed skipped:", e));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // No automatic onboarding data writes: creating campaigns, deals, or
+  // contacts requires an explicit user action. The former effect silently
+  // created an example campaign for every new Command Center workspace.
   const { ds } = useDashboardData(); // period labels only (same cached query)
   const [params] = useSearchParams();
 
