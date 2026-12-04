@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import {useAuth} from "@/auth/AuthProvider";
-import {SECURE_COMPANY_EVIDENCE_ENABLED,getAuthorizedCompanyEvidencePage} from "@/api/harveyCompanyEvidence";
+import {SECURE_COMPANY_EVIDENCE_ENABLED,getAuthorizedCompanyEvidenceAll} from "@/api/harveyCompanyEvidence";
 import { ShieldCheck } from "lucide-react";
 
 /** Account Intelligence 2.0 — evidence-driven report, not AI-invented statistics.
@@ -42,7 +42,7 @@ export async function loadBriefFacts(companyKey:string,orgId?:string|null):Promi
   SECURE_COMPANY_EVIDENCE_ENABLED
    ? (!orgId
        ? Promise.reject(new Error("Active workspace required for Account Dossier evidence"))
-       : getAuthorizedCompanyEvidencePage<DocRow>("bols",key,orgId,0,50)
+       : getAuthorizedCompanyEvidenceAll<DocRow>("bols",key,orgId,500,"desc")
            .then(result=>({data:result.rows,error:null})))
    : supabase.from("lit_unified_shipments").select("bol_number,bol_date,shipper_name,origin_country,origin_port,destination_port,carrier_name,hs_code,product_description,transport_mode,ingest_source,teu")
      .eq("company_id",key).order("bol_date",{ascending:false}).limit(500),
