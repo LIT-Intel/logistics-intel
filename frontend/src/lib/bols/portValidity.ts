@@ -44,7 +44,7 @@ export function normalizedDestination(value:unknown):string|null{
 }
 export function isVerifiedDischargePort(value:unknown,ingestSource:unknown):boolean{
  const name=normalizedDestination(value);
- return Boolean(name && ingestSource==="history" && verifiedUSSeaports.some(pattern=>pattern.test(name)));
+ return Boolean(name && ingestSource==="history" && verifiedUSSeaports.some(pattern=>pattern.test(name.replace(/\.+$/,""))));
 }
 export function hasOnlyGenericDestination(value:unknown):boolean{
  return normalizedDestination(value)===null;
