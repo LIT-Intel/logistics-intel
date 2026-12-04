@@ -71,3 +71,15 @@ export async function executeHistoricalPortTool(userClient:any,plan:HistoricalPo
     read_only:true,crm_actions_executed:false,
   };
 }
+
+/** Returns null without touching the database when server authorization is unavailable. */
+export async function executeAuthorizedHistoricalPortTool(
+  userClient:any, plan:HistoricalPortToolPlan,
+  authorize?:()=>Promise<boolean>,
+) {
+  if (!authorize) return null;
+  try {
+    if (!(await authorize())) return null;
+  } catch { return null; }
+  return executeHistoricalPortTool(userClient,plan);
+}
