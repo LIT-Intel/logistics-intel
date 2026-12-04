@@ -110,3 +110,10 @@ Existing browser-side direct readers mean a simple revoke or stricter RLS change
 - Applied this verification to both historical company port aggregates and dated-BOL destination evidence; raw source labels are retained, not overwritten.
 - Strengthened CI to typecheck `harvey-copilot/index.ts`. This uncovered three source TypeScript errors (a `count` type narrowed to never and optional forwarder plan); fixed with an explicit null result count and guarded plan.
 - Scope limitation: only the two reference entries can currently be marked verified; a complete independently sourced port code registry and mapping review remain required before comprehensive port coverage claims.
+
+## Latest acceptance changes (PR-only, not deployed)
+- Subscription resolver additionally checks verified organization-scoped active subscriptions when the invited user has no valid personal subscription. It never accepts subscriptions for another org; a trial with no parseable future end date is denied.
+- Added tests for invalid/missing trial expiry, expired billing, unrelated orgs and invited-member fallback.
+- Port identity now checks **both** the `lit_ports` registry's `UN/LOCODE` source and the exact provider-specific `lit_port_aliases` mapping. The source name and code must agree; a generic country string paired with a known code cannot become a verified port.
+- These checks do not fill absent port codes, mode labels or TEU. Coverage is intentionally limited to validated source mappings.
+- Security migration remains intentionally incomplete because direct browser readers depend on authenticated table SELECT privileges. Do not change these policies until all readers are migrated and plan-specific signed-in regressions pass.
