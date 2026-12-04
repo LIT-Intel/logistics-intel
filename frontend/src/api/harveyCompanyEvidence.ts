@@ -9,11 +9,11 @@ export const SECURE_COMPANY_EVIDENCE_ENABLED =
 
 export type CompanyEvidenceKind="bols"|"ports";
 export async function getAuthorizedCompanyEvidencePage<T>(
-  kind:CompanyEvidenceKind,companyKey:string,orgId:string,offset:number,limit=50,
+  kind:CompanyEvidenceKind,companyKey:string,orgId:string,offset:number,limit=50,sort:"asc"|"desc"="asc",
 ):Promise<{rows:T[];has_more:boolean;next_offset:number|null}> {
   const slug=companyKey.trim().toLowerCase().replace(/^company\//,"");
   const {data,error}=await supabase.functions.invoke("harvey-company-evidence",{
-    body:{kind,companyKey:slug,orgId,offset,limit},
+    body:{kind,companyKey:slug,orgId,offset,limit,sort},
   });
   if(error || !data?.ok) {
     const message=data?.error==="shipment_evidence_not_authorized"
@@ -27,12 +27,12 @@ export async function getAuthorizedCompanyEvidencePage<T>(
 }
 
 export async function getAuthorizedCompanyEvidenceAll<T>(
- kind:CompanyEvidenceKind,companyKey:string,orgId:string,maxRows=10000,
+ kind:CompanyEvidenceKind,companyKey:string,orgId:string,maxRows=10000,sort:"asc"|"desc"="asc",
 ):Promise<{rows:T[];truncated:boolean}> {
  const rows:T[]=[];
  for(let offset=0;offset<maxRows;offset+=50) {
    const result=await getAuthorizedCompanyEvidencePage<T>(
-     kind,companyKey,orgId,offset,Math.min(50,maxRows-offset));
+     kind,companyKey,orgId,offset,Math.min(50,maxRows-offset),sort);
    rows.push(...result.rows);
    if(!result.has_more)return {rows,truncated:false};
    if(result.next_offset!==offset+Math.min(50,maxRows-offset))
