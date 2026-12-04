@@ -79,7 +79,7 @@ export function withHistoricalPortEvidence<T extends ProfileView>(
     ...view,
     lanes,
     story:{...view.story,topLane:newTop?.label??view.story?.topLane},
-  };
+  } as T;
 }
 export function decorateLaneCards<T extends {lanesD: Array<{oc:string;label:string;route:string}>}>(
   lanesView:T, rows:HistoricalPortRow[],
@@ -97,5 +97,5 @@ export function decorateLaneCards<T extends {lanesD: Array<{oc:string;label:stri
         route:`${prior.originPort} → ${prior.entryPort} · ${prior.historicalShipments.toLocaleString()} historical; dated BOL port unknown`,
       };
     }),
-  };
+  } as T;
 }
