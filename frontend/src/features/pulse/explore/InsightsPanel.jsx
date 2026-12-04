@@ -20,6 +20,7 @@
 import { useMemo, useState, useRef, useEffect } from 'react';
 import { Sparkles, Send, FileDown, Mail, Loader2 } from 'lucide-react';
 import { reasonOverExplore } from '@/api/pulse';
+import { researchPublicWeb, interpretHarveyQuestion } from '@/api/harveyPublicResearch';
 import { generatePulseReportPdf } from './pulseReportPdf';
 import { emailPulseReport } from '@/api/pulse-report-email';
 import { toast } from 'sonner';
@@ -367,6 +368,9 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
   const [thread, setThread] = useState([]); // [{id, question, answer, loading}]
   const nextTurnId = useRef(0);
   const [input, setInput] = useState('');
+  const [researching, setResearching] = useState(null);
+  const publicResearchEnabled = import.meta.env.VITE_HARVEY_BRAVE_RESEARCH === 'true';
+  const generalResearchEnabled = import.meta.env.VITE_HARVEY_GENERAL_RESEARCH === 'true';
   const scrollRef = useRef(null);
 
   const summary = useMemo(() => {
@@ -385,7 +389,7 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
 
   async function ask(text) {
     const question = (text ?? '').trim();
-    if (!question) return;
+    if (!question || (!rows.length && !generalResearchEnabled)) return;
     // Trial-preview gating — surface upgrade modal before hitting the
     // server. Server-side `pulse_ai` gate is the real boundary.
     if (requireCoach && !requireCoach()) return;
@@ -399,17 +403,25 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
     // question — that's what contaminated the server parser before.
     const { totals, sampleRows } = buildExploreSnapshot({ rows, insights, filters, question });
     try {
-      const resp = await reasonOverExplore({
-        question,
-        filters: filters ?? {},
-        totals,
-        sampleRows,
-        history,
-      });
-      const answer = resp?.answer_md || 'No answer returned.';
+      const answer = rows.length
+        ? (await reasonOverExplore({question, filters: filters ?? {}, totals, sampleRows, history}))?.answer_md || "No answer returned."
+        : await interpretHarveyQuestion(question,history.findLast?.(t=>t.question)?.question);
       setThread((prev) => prev.map((t) => t.id === turnId ? { ...t, answer, loading: false } : t));
     } catch (err) {
       setThread((prev) => prev.map((t) => t.id === turnId ? { ...t, answer: `Error: ${err?.message ?? 'coach failed'}`, loading: false } : t));
+    }
+  }
+
+  async function researchTurn(entry) {
+    if(!publicResearchEnabled || !entry.question || researching!==null)return;
+    setResearching(entry.id);
+    try {
+      const result=await researchPublicWeb(entry.question);
+      setThread(prev=>prev.map(t=>t.id===entry.id?{...t,publicResearch:result}:t));
+    } catch(e) {
+      toast.error(e?.message||"Public research unavailable");
+    } finally {
+      setResearching(null);
     }
   }
 
@@ -455,7 +467,7 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
           <div className="grid place-items-center h-full text-slate-400 text-sm p-6 text-center">
             <div>
               <Sparkles size={24} className="mx-auto mb-2 text-slate-300" />
-              Run a search first — Harvey answers based on the accounts on your map.
+              {generalResearchEnabled ? 'Ask Harvey a freight research question, or run a company search to analyze results on the map.' : 'Run a company search first — Harvey analyzes the accounts on your map.'}
             </div>
           </div>
         )}
@@ -471,6 +483,31 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
               ) : (
                 <>
                   {renderMarkdown(entry.answer)}
+                  {publicResearchEnabled && (
+                    <button type="button" onClick={()=>researchTurn(entry)}
+                      disabled={researching!==null || !entry.question}
+                      className="mt-2 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50">
+                      {researching===entry.id?"Researching public sources…":"Research public sources"}
+                    </button>
+                  )}
+                  {entry.publicResearch && (
+                    <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3">
+                      <div className="text-xs font-semibold text-slate-700">Public web research · {entry.publicResearch.sources.length} sources</div>
+                      <p className="mt-1 text-xs text-slate-600">{entry.publicResearch.summary}</p>
+                      <ul className="mt-2 space-y-2">
+                        {entry.publicResearch.sources.map((source,i)=>(
+                          <li key={source.url+i} className="text-xs">
+                            <a href={source.url} rel="noopener noreferrer" target="_blank"
+                              className="font-semibold text-blue-700 underline hover:text-blue-900">
+                              {source.title}
+                            </a>
+                            {source.description&&<p className="mt-0.5 text-slate-600">{source.description}</p>}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-2 text-[11px] text-amber-700">Web mentions are not verified shipment data. Confirm freight metrics against LIT source records.</p>
+                    </div>
+                  )}
                   <ReportActions entry={entry} rows={rows} filters={filters} summary={summary} requirePdf={requirePdf} />
                 </>
               )}
@@ -489,12 +526,12 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
             placeholder="Ask about this data, or request a report…"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            disabled={!rows.length}
+            disabled={!rows.length && !generalResearchEnabled}
             className="flex-1 text-sm rounded border border-slate-300 px-2.5 py-1.5 outline-none focus:border-cyan-500 disabled:bg-slate-50 disabled:text-slate-400"
           />
           <button
             type="submit"
-            disabled={!input.trim() || !rows.length}
+            disabled={!input.trim() || (!rows.length && !generalResearchEnabled)}
             className="inline-flex items-center justify-center rounded bg-cyan-600 text-white px-3 py-1.5 hover:bg-cyan-700 disabled:opacity-50"
             aria-label="Send"
           >

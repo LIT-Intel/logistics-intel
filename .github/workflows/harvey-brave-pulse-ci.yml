@@ -1,0 +1,76 @@
+name: Harvey Brave Pulse guarded integration
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/_shared/harvey_brave_sources*"
+      - "supabase/functions/_shared/harvey_intent_planner.ts"
+      - "supabase/functions/_shared/harvey_intent_planner.test.ts"
+      - "supabase/functions/_shared/harvey_company_tool.ts"
+      - "supabase/functions/_shared/harvey_company_tool.test.ts"
+      - "supabase/functions/_shared/harvey_historical_port_tool.ts"
+      - "supabase/functions/_shared/harvey_historical_port_tool.test.ts"
+      - "supabase/functions/_shared/harvey_dated_shipments.ts"
+      - "supabase/functions/_shared/harvey_dated_shipments.test.ts"
+      - "supabase/functions/_shared/harvey_shipment_gate.ts"
+      - "supabase/functions/_shared/harvey_shipment_gate.test.ts"
+      - "supabase/functions/_shared/harvey_source_quality.ts"
+      - "supabase/functions/_shared/harvey_source_quality.test.ts"
+      - "supabase/functions/_shared/harvey_research_search.ts"
+      - "supabase/functions/harvey-copilot/index.ts"
+      - "supabase/functions/harvey-public-research/**"
+      - "frontend/src/api/harveyPublicResearch.ts"
+      - "frontend/src/features/pulse/explore/InsightsPanel.jsx"
+      - "frontend/src/lib/harvey/evals/**"
+      - "scripts/harvey/**"
+      - ".github/workflows/harvey-brave-pulse-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/_shared/harvey_brave_sources*"
+      - "supabase/functions/harvey-public-research/**"
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check normalized Brave research contract
+        run: deno test --no-config supabase/functions/_shared/harvey_brave_sources.test.ts
+      - name: Validate generalized freight plans
+        run: deno test --no-config supabase/functions/_shared/harvey_intent_planner.test.ts
+      - name: Verify bounded company-discovery tool
+        run: deno test --no-config supabase/functions/_shared/harvey_company_tool.test.ts
+      - name: Verify historical source-port boundaries
+        run: deno test --no-config supabase/functions/_shared/harvey_historical_port_tool.test.ts
+      - name: Verify guarded dated shipment evidence
+        run: deno test --no-config supabase/functions/_shared/harvey_dated_shipments.test.ts
+      - name: Verify shipment entitlement gates
+        run: deno test --no-config supabase/functions/_shared/harvey_shipment_gate.test.ts
+      - name: Verify source-quality classifications
+        run: deno test --no-config supabase/functions/_shared/harvey_source_quality.test.ts
+      - name: Typecheck Brave research Edge Function
+        run: deno check --no-config supabase/functions/harvey-public-research/index.ts
+      - name: Typecheck guarded Harvey copilot Edge Function
+        run: deno check --no-config supabase/functions/harvey-copilot/index.ts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install app dependencies
+        working-directory: frontend
+        run: npm ci --ignore-scripts
+      - name: Verify 1,000-scenario Harvey corpus
+        working-directory: frontend
+        run: npx vitest run src/lib/harvey/evals/harvey_v3_scenarios.test.ts
+      - name: Verify offline evaluation scorer
+        run: node --test scripts/harvey/score-evals.test.mjs
+      - name: Build guarded Pulse integration
+        working-directory: frontend
+        run: npm run build
