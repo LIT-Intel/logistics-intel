@@ -42,5 +42,20 @@ DROP POLICY IF EXISTS lit_company_port_lanes_read
   ON public.lit_company_port_lanes;
 ```
 
+
+## Implemented on the security development branch
+- New `harvey-company-evidence` read-only Supabase Edge Function. Every request requires a verified JWT, explicit org UUID, active org membership, an active/trial subscription, exact premium shipment entitlement and a fully enabled rollout flag. Unauthorized requests return 403 before source data queries.
+- Endpoint validates company slug, kind (`bols` or `ports`), limit (1–50), bounded offset (0–10000), and source sort. It uses the server admin client **only after** authorization.
+- `frontend/src/api/harveyCompanyEvidence.ts` supplies the bounded, typed client adapter.
+- Company BOL archive, historical port activity hook, port-lane map, and Account Dossier have guarded replacement reads behind build-time `VITE_LIT_SECURE_COMPANY_EVIDENCE=true`. The default is false; the current production code path is unchanged.
+- Account Dossier preserves its 500 most-recent-document sample and BOL archive refuses to describe a truncated page as complete.
+- Deno tests cover query validation, membership/entitlement denial, and endpoint typechecks; frontend build CI added.
+
+## Still blocked
+- Feature entitlement is not provisioned; this endpoint cannot be used by normal workspaces yet.
+- The browser cutover flag has not been set; direct reads still operate in production.
+- The following still require real user-session tests: Free/Growth/Scale/Enterprise, active/expired trial and invited-member access, historic map parity, import jobs and direct PostgREST denial.
+- Remove overly broad SELECT policies and direct table grants **only after** complete cutover and regression approval.
+
 ## Not done
-No production privilege revokes or RLS changes in this PR; no new authorized endpoints or browser cutover have been implemented here. The SQL above is a reviewed release plan, not an applied migration.
+No production privilege revokes, RLS changes, feature activation, or release deployment were performed. The proposed SQL above remains a release plan, not an applied migration.
