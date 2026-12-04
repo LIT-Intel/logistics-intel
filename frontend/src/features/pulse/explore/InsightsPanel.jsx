@@ -20,7 +20,7 @@
 import { useMemo, useState, useRef, useEffect } from 'react';
 import { Sparkles, Send, FileDown, Mail, Loader2 } from 'lucide-react';
 import { reasonOverExplore } from '@/api/pulse';
-import { researchPublicWeb } from '@/api/harveyPublicResearch';
+import { researchPublicWeb, interpretHarveyQuestion } from '@/api/harveyPublicResearch';
 import { generatePulseReportPdf } from './pulseReportPdf';
 import { emailPulseReport } from '@/api/pulse-report-email';
 import { toast } from 'sonner';
@@ -402,14 +402,9 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
     // question — that's what contaminated the server parser before.
     const { totals, sampleRows } = buildExploreSnapshot({ rows, insights, filters, question });
     try {
-      const resp = await reasonOverExplore({
-        question,
-        filters: filters ?? {},
-        totals,
-        sampleRows,
-        history,
-      });
-      const answer = resp?.answer_md || 'No answer returned.';
+      const answer = rows.length
+        ? (await reasonOverExplore({question, filters: filters ?? {}, totals, sampleRows, history}))?.answer_md || "No answer returned."
+        : await interpretHarveyQuestion(question,history.findLast?.(t=>t.question)?.question);
       setThread((prev) => prev.map((t) => t.id === turnId ? { ...t, answer, loading: false } : t));
     } catch (err) {
       setThread((prev) => prev.map((t) => t.id === turnId ? { ...t, answer: `Error: ${err?.message ?? 'coach failed'}`, loading: false } : t));
@@ -471,7 +466,7 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
           <div className="grid place-items-center h-full text-slate-400 text-sm p-6 text-center">
             <div>
               <Sparkles size={24} className="mx-auto mb-2 text-slate-300" />
-              Run a search first — Harvey answers based on the accounts on your map.
+              Ask Harvey a freight research question, or run a company search to analyze results on the map.
             </div>
           </div>
         )}
@@ -530,12 +525,11 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
             placeholder="Ask about this data, or request a report…"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            disabled={!rows.length}
-            className="flex-1 text-sm rounded border border-slate-300 px-2.5 py-1.5 outline-none focus:border-cyan-500 disabled:bg-slate-50 disabled:text-slate-400"
+            className="flex-1 text-sm rounded border border-slate-300 px-2.5 py-1.5 outline-none focus:border-cyan-500"
           />
           <button
             type="submit"
-            disabled={!input.trim() || !rows.length}
+            disabled={!input.trim()}
             className="inline-flex items-center justify-center rounded bg-cyan-600 text-white px-3 py-1.5 hover:bg-cyan-700 disabled:opacity-50"
             aria-label="Send"
           >
