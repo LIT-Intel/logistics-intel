@@ -7,6 +7,7 @@ export type HistoricalPortToolPlan={
 };
 export function selectHistoricalPortTool(plan:ResearchPlan,question:string):HistoricalPortToolPlan|null {
   if(plan.intent!=="trade_lane" && plan.intent!=="shipment_activity" && plan.intent!=="company_profile")return null;
+  if(!["ocean","fcl","unknown"].includes(plan.shipping_mode))return null;
   if(!plan.company || !question || question.length>1500)return null;
   // Only historical port-pair aggregate requests. Never represent these as
   // current-period shipments, verified BOLs, or current forwarders.
