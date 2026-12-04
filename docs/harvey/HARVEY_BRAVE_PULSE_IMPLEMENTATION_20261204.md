@@ -58,3 +58,9 @@
 - **Security release blocker found in live DB:** `lit_unified_shipments` currently has broad `anon` and `authenticated` grants including `TRUNCATE`. RLS cannot protect TRUNCATE. Its SELECT RLS policy also has predicate `true` for any authenticated user, and `lit_company_port_lanes` has a similar authenticated SELECT policy. Do not present the new gate as securing direct Data API reads from other routes.
 - **Required pre-release security patch:** audit dependent readers/writers first, then REVOKE TRUNCATE at minimum from anon and authenticated; review INSERT/UPDATE/DELETE grants and replace unrestricted SELECT with the approved premium-access model (or private schema / dedicated RLS-safe RPC). Test existing user-facing account dossiers, company pages, Map/Pulse and ingestion jobs before applying. No schema/grant changes made by this PR.
 - **Activation:** do not seed `harvey_shipment_evidence_v1` into plans or enable the rollout flag until direct REST access, quota/rate limits and signed-in tests are resolved. No production deployment authorized.
+
+## Live permission remediation (2026-12-04)
+- Applied a narrow, verified production permission fix: `REVOKE TRUNCATE ON TABLE public.lit_unified_shipments FROM anon, authenticated;`.
+- Effective privileges rechecked with `has_table_privilege`: `anon=false`, `authenticated=false`, `service_role=true` for `TRUNCATE`.
+- **Not yet addressed:** broad `SELECT` RLS predicates for authenticated users on `lit_unified_shipments` and `lit_company_port_lanes`; further grants/policy changes require dependency inventory and authenticated regression testing for Company Profile, Account Dossier, Pulse and data-ingestion endpoints.
+- No data was deleted, no Harvey feature flag was enabled, and no PR merge or Edge Function deployment was performed.
