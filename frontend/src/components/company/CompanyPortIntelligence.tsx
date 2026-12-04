@@ -90,6 +90,7 @@ export default function CompanyPortIntelligence({companyKey}:{companyKey:string|
   const [selectedPort,setSelectedPort]=useState("all");
   const [originText,setOriginText]=useState("");
   const [showMap,setShowMap]=useState(false);
+  const [showAllPairs,setShowAllPairs]=useState(false);
   const {data,isPending,isError}=useQuery({
     queryKey:["profile-port-intelligence",companyKey],
     enabled:Boolean(companyKey?.trim()),
@@ -139,7 +140,7 @@ export default function CompanyPortIntelligence({companyKey}:{companyKey:string|
   }),[historicalPairs]);
   const total=summaries.reduce((n,p)=>n+p.shipments,0);
   const gateway=summaries.filter(p=>p.code==="USLAX"||p.code==="USLGB");
-  const displaySummaries=[...summaries.slice(0,8),...gateway.filter(p=>!summaries.slice(0,8).includes(p))];
+
   const gatewayTotal=gateway.reduce((n,p)=>n+p.shipments,0);
   const refreshed=(data?.rows??[]).map(x=>x.updated_at).filter(Boolean).sort().at(-1);
   const incomplete=Boolean(data?.truncated);
@@ -163,9 +164,9 @@ export default function CompanyPortIntelligence({companyKey}:{companyKey:string|
           <div className="rounded-lg bg-slate-50 p-3"><div className="text-xs text-slate-500">LA + Long Beach</div><div className="mt-1 font-mono text-xl font-semibold text-slate-900">{incomplete?"≥":""}{format(gatewayTotal)}</div></div>
           <div className="rounded-lg bg-slate-50 p-3"><div className="text-xs text-slate-500">Distinct recorded entry ports</div><div className="mt-1 font-mono text-xl font-semibold text-slate-900">{incomplete?"≥":""}{summaries.length}</div></div>
         </div>
-        <div className="mt-4 rounded-lg border border-blue-100 bg-blue-50/40 p-3">
-          <div className="text-sm font-semibold text-slate-800">Exact port search · historical ocean lanes</div>
-          <p className="mt-1 text-xs text-slate-600">Filter recorded import entry ports and source ocean exit ports. Counts are historical and do not change the dated BOL charts below.</p>
+        <div className="mt-4 rounded-lg border border-slate-200 bg-white p-3">
+          <div className="text-sm font-semibold text-slate-800">Recorded port routes</div>
+          <p className="mt-1 text-xs text-slate-500">Filter exact U.S. entry and origin ports from historical ImportYeti lane records. These are separate from the current 12-month shipment totals.</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="text-xs font-medium text-slate-700">U.S. entry port (exact)
               <select value={selectedPort} onChange={e=>setSelectedPort(e.target.value)}
@@ -192,28 +193,14 @@ export default function CompanyPortIntelligence({companyKey}:{companyKey:string|
             <Suspense fallback={<div className="p-4 text-xs text-slate-500">Loading port map…</div>}><AppLaneMap lanes={mapLanes} height={320} variant="light" volumeScale /></Suspense>
             <p className="bg-white p-2 text-[11px] text-slate-500">Historical port-pair routes. Map positions are port-reference coordinates; no dated or BOL-specific routing is implied. Unresolved ports are excluded from the map.</p>
           </div>:<p className="mt-3 text-xs text-amber-700">No mapped port pairs with validated location references for this selection.</p>)}
-          <div className="mt-3 max-h-56 space-y-1 overflow-y-auto" aria-label="Historical exact origin and destination ports">
-            {historicalPairs.slice(0,50).map((l,i)=><div key={[l.origin,l.destination,i].join("|")} className="flex items-center justify-between gap-3 rounded-md bg-white px-3 py-2 text-xs">
+          <div className="mt-3 max-h-64 space-y-1 overflow-y-auto" aria-label="Historical exact origin and destination ports">
+            {(showAllPairs?historicalPairs:historicalPairs.slice(0,8)).map((l,i)=><div key={[l.origin,l.destination,i].join("|")} className="flex items-center justify-between gap-3 rounded-md bg-white px-3 py-2 text-xs">
               <div><strong>{l.origin}</strong>{l.country?", "+l.country:""} <span className="text-slate-400">→</span> <strong>{l.destination}</strong>{l.code&&<span className="ml-1 text-blue-700">({l.code})</span>}</div>
               <span className="shrink-0 font-semibold">{l.shipments.toLocaleString()}</span>
             </div>)}
             {!historicalPairs.length&&<p className="py-2 text-xs text-slate-500">No recorded historical port pairs match these exact filters.</p>}
           </div>
-        </div>
-        <div className="mt-4 space-y-3">
-          {displaySummaries.map((p)=>(
-            <div key={p.code??p.name} className="rounded-lg border border-slate-100 px-3 py-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="font-medium text-sm text-slate-800">{p.name}{p.code && <span className="ml-2 text-xs text-slate-400">{p.code}</span>}</div>
-                <div className="text-right text-sm font-semibold text-slate-900">{format(p.shipments)} <span className="text-xs font-normal text-slate-500">recorded</span></div>
-              </div>
-              <div className="mt-2 h-1.5 w-full rounded-full bg-slate-100"><div className="h-full rounded-full bg-blue-500" style={{width:incomplete?"0%":p.share.toFixed(1)+"%"}}/></div>
-              <div className="mt-1 flex justify-between text-[11px] text-slate-500">
-                <span>{p.teu==null?"TEU not available":format(p.teu)+" recorded TEU"}</span>
-                <span>{incomplete?"Share unavailable (partial records)":p.share.toFixed(1)+"% of displayed port activity"}</span>
-              </div>
-            </div>
-          ))}
+          {historicalPairs.length>8&&<button type="button" onClick={()=>setShowAllPairs(v=>!v)} className="mt-2 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-slate-50">{showAllPairs?"Show fewer routes":`View all ${historicalPairs.length} port routes`}</button>}
         </div>
         {incomplete && <p className="mt-3 text-xs text-amber-700">More than 10,000 port-lane rows exist. Results are partial; totals and rankings are not complete.</p>}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
