@@ -1,4 +1,4 @@
-import {classifyPort,classifyTeu,classifyMode,verifiedPortCodes} from "./harvey_source_quality.ts";
+import {classifyPort,classifyTeu,classifyMode,verifiedPortCodes,verifiedPortAliases} from "./harvey_source_quality.ts";
 const ok=(v:boolean,m:string)=>{if(!v)throw Error(m)};
 Deno.test("country destinations are not ports",()=>{
  const r=classifyPort("United States of America");
@@ -35,4 +35,26 @@ Deno.test("port registry outage fails closed",async()=>{
  const chain:any={select(){return this},async in(){return {data:null,error:{message:"offline"}}}};
  const out=await verifiedPortCodes({from:()=>chain},["USLAX"]);
  ok(out.size===0,"registry outage incorrectly marked ports verified");
+});
+
+Deno.test("valid port codes still require the correct provider alias",async()=>{
+ const client={
+  from(table:string){
+    const chain:any={select(){return this},eq(){return this},
+      async in(){
+        return table==="lit_ports"
+          ? {data:[{port_code:"USLAX",verified_source:"UN/LOCODE"}],error:null}
+          : {data:[{port_code:"USLAX",alias_normalized:"los angeles, ca",provider:"importyeti"}],error:null};
+      }};
+    return chain;
+  }
+ };
+ const allowed=await verifiedPortAliases(client,"importyeti",[
+  {code:"USLAX",name:"Los Angeles, Ca"},
+  {code:"USLAX",name:"United States of America"}
+ ]);
+ ok(allowed.has("USLAX|los angeles, ca")&&!allowed.has("USLAX|united states of america"),
+   "mismatched country label accepted as verified port");
+ const wrong=await verifiedPortAliases(client,"unified",[{code:"USLAX",name:"Los Angeles, Ca"}]);
+ ok(wrong.size===0,"alias from a different provider was trusted");
 });
