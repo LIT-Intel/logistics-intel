@@ -18,6 +18,7 @@ Deno.test("rejects dated, current, untrusted or non-port prompts",()=>{
   "Send an email to Spanx","List Spanx freight brokers",
  ])check(selectHistoricalPortTool(plan,q)===null,"unsupported request wrongly executed: "+q);
  check(selectHistoricalPortTool({...plan,company:"../other"},"historical port activity")===null,"path traversal");
+ check(selectHistoricalPortTool(plan,"Show historical ocean ports for Nike")===null,"unmentioned company selector");
 });
 Deno.test("returns observed historical rows, no dated-BOL inference",async()=>{
  const calls:string[]=[];
