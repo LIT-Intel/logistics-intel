@@ -64,3 +64,13 @@
 - Effective privileges rechecked with `has_table_privilege`: `anon=false`, `authenticated=false`, `service_role=true` for `TRUNCATE`.
 - **Not yet addressed:** broad `SELECT` RLS predicates for authenticated users on `lit_unified_shipments` and `lit_company_port_lanes`; further grants/policy changes require dependency inventory and authenticated regression testing for Company Profile, Account Dossier, Pulse and data-ingestion endpoints.
 - No data was deleted, no Harvey feature flag was enabled, and no PR merge or Edge Function deployment was performed.
+
+## Source-quality hardening following three live checks
+- Added `harvey_source_quality.ts` shared by the dated-BOL and historical-port adapters.
+- A missing or empty TEU remains **null**, with `teu_quality=missing`; nonnegative source numbers retain `reported_not_independently_verified` quality.
+- Transport mode remains null when absent; the existence of a BOL does not infer ocean/air.
+- A country-level destination such as `United States of America` is explicitly `country_or_generic_location`, not a port.
+- A name-only entry (e.g. `Savannah, Ga.`) remains unverified without a source port code. A properly formatted five-character location code is treated only as a **well-formed source code**, not independent proof the port is valid.
+- Results now include row-level quality fields and bounded-page quality counts; no raw shipment rows were altered.
+- Live baseline: Tesla had 67 dated 2026 BOLs, 50 without TEU, 63 without mode, 42 generic U.S. destinations. HomeGoods had 80 historical port pairs, 58 with missing destination port code; source refresh 2026-08-19. These are observations, not promised post-deployment results.
+- Remaining: validate port codes against a trusted port-code reference; verify upstream TEU/mode extraction; source/reporting-window lineage; full signed-in user flows. Feature remains disabled.
