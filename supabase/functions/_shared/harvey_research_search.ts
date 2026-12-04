@@ -75,8 +75,10 @@ export async function executeHarveyResearchSearch(
   }
 
   const rows = directory.rows ?? [];
-  const count = typeof directory.count === "number" ? directory.count : null;
+  // Directory returns a bounded page, never an independently computed total.
+  const count: number | null = null;
   const plan = directory.plan;
+  if (!plan) return {ok:false,error:"missing_forwarder_plan"};
   return {
     ok: true,
     version: "harvey_research_search_v1",
