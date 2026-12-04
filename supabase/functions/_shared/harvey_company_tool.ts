@@ -31,13 +31,24 @@ export function selectCompanyTool(plan:ResearchPlan,question=""):DirectoryToolPl
   // Never execute merely because the model omitted a freight constraint.
   if(/\b(?:import\w*|export\w*|shipments?|bols?|teu|ports?|carriers?|freight|air cargo|lcl|fcl|ocean|forwarders?|tradelanes?|trade lanes?|containers?|incumbents?|truckloads?)\b/i.test(question))return null;
   if(/\bgeorgia\s*(?:country|republic)|(?:country|republic)\s+of\s+georgia\b/i.test(question))return null;
+  // Reject predicates this adapter cannot apply; never silently drop
+  // industry, workforce, company role, geography or ranking constraints.
+  if(/\b(?:technology|manufactur\w*|retail\w*|industry|sector|naics|sic|employees?|revenue|warehouse\w*|distribution|competitors?|exclud\w*|without|except|rank\w*|top|best|largest|smallest|buyer.intent|facilit\w*|offices?|minimum|maximum|more than|less than|at least|websites?|starts with|beginning with)\b/i.test(question))return null;
+  const countMatch=question.match(/\b(?:find|show|list|get|give me)\s+(\d{1,3})\b/i);
+  const requested=countMatch?Number(countMatch[1]):25;
+  if(requested<1||requested>25)return null;
   const company=plan.company?.trim().slice(0,120)||null;
-  // Reject wildcard-only and control-character names rather than searching every company.
   if(company && (!/[a-z0-9]/i.test(company) || /[\x00-\x1f\x7f]/.test(company)))return null;
   const state=exactState(plan.geography);
   if(!company&&!state)return null;
   if(plan.geography&&!state)return null;
-  return {tool:"directory_company_search",company,state,limit:25};
+  // Cross-check model-extracted values with actual user text.
+  const lower=question.toLowerCase();
+  if(company && !lower.includes(company.toLowerCase()))return null;
+  if(state && !lower.includes(state.toLowerCase()) &&
+    !Object.entries(aliases).some(([alias,expanded])=>expanded===state &&
+      new RegExp("\\b"+alias+"\\b","i").test(question)))return null;
+  return {tool:"directory_company_search",company,state,limit:requested};
 }
 export type CompanyDirectoryRow={
  id:string;company_name:string|null;city:string|null;state:string|null;
