@@ -34,3 +34,14 @@ describe("Harvey structured provider research", () => {
     expect(result.read_only).toBe(true);
   });
 });
+
+describe("Harvey public research diagnostics", () => {
+  it("distinguishes auth, rollout and quota errors", async () => {
+    const { publicResearchErrorMessage } = await import("../../api/harveyPublicResearch");
+    expect(publicResearchErrorMessage("public_research_not_enabled")).toContain("not been enabled");
+    expect(publicResearchErrorMessage("active_organization_required")).toContain("active workspace");
+    expect(publicResearchErrorMessage("public_research_rate_limited")).toContain("request limit");
+    expect(publicResearchErrorMessage("research_provider_rate_limited")).toContain("provider");
+    expect(publicResearchErrorMessage("public_research_limit_unavailable")).toContain("No web search was sent");
+  });
+});
