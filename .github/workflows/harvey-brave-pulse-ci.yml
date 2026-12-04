@@ -10,6 +10,8 @@ on:
       - "supabase/functions/harvey-public-research/**"
       - "frontend/src/api/harveyPublicResearch.ts"
       - "frontend/src/features/pulse/explore/InsightsPanel.jsx"
+      - "frontend/src/lib/harvey/evals/**"
+      - "scripts/harvey/**"
       - ".github/workflows/harvey-brave-pulse-ci.yml"
   push:
     branches: [main]
@@ -42,6 +44,11 @@ jobs:
       - name: Install app dependencies
         working-directory: frontend
         run: npm ci --ignore-scripts
+      - name: Verify 1,000-scenario Harvey corpus
+        working-directory: frontend
+        run: npx vitest run src/lib/harvey/evals/harvey_v3_scenarios.test.ts
+      - name: Verify offline evaluation scorer
+        run: node --test scripts/harvey/score-evals.test.mjs
       - name: Build guarded Pulse integration
         working-directory: frontend
         run: npm run build
