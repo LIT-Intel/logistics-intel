@@ -30,9 +30,10 @@ async function readInvokeError(error: unknown, fallback: string): Promise<string
  * Seed the org's sample data. Idempotent server-side per org — a second call
  * resolves with `seeded:false`. Returns the row counts when a fresh seed ran.
  */
-export async function seedSampleData(): Promise<{ seeded: boolean; counts?: any }> {
+export async function seedSampleData(options: { confirmed: true }): Promise<{ seeded: boolean; counts?: any }> {
+  if (options?.confirmed !== true) throw new Error("Creating examples requires explicit confirmation.");
   const { data, error } = await supabase.functions.invoke("seed-sample-data", {
-    body: {},
+    body: { action: "seed", confirmed: true },
   });
   if (error) throw new Error(await readInvokeError(error, "Failed to seed sample data"));
   if (data && data.ok === false) throw new Error(String(data.error || "Failed to seed sample data"));

@@ -1,0 +1,49 @@
+name: Outbound safety regression
+on:
+  pull_request:
+    paths:
+      - "frontend/src/lib/api.ts"
+      - "frontend/src/lib/litCampaigns.ts"
+      - "frontend/src/api/sampleData.ts"
+      - "frontend/src/features/command-center/CommandCenterV2.tsx"
+      - "supabase/functions/_shared/campaign_dispatch_gate.ts"
+      - "supabase/functions/_shared/campaign_dispatch_gate.test.ts"
+      - "supabase/functions/send-campaign-email/index.ts"
+      - "supabase/functions/seed-sample-data/index.ts"
+      - ".github/workflows/outbound-safety-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/_shared/campaign_dispatch_gate.ts"
+      - "supabase/functions/_shared/campaign_dispatch_gate.test.ts"
+      - "supabase/functions/send-campaign-email/index.ts"
+      - "supabase/functions/seed-sample-data/index.ts"
+permissions:
+  contents: read
+jobs:
+  dispatch-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno test --no-config supabase/functions/_shared/campaign_dispatch_gate.test.ts
+      - run: deno check --no-config supabase/functions/_shared/campaign_dispatch_gate.ts
+  frontend-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
