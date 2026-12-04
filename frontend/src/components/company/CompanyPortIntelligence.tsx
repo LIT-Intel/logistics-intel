@@ -18,6 +18,7 @@ const US_CA_PORTS: Record<string, { name: string; code: string }> = {
 };
 type LaneRow = {
   entry_port: string | null;
+  entry_port_code: string | null;
   shipments: number | string | null;
   teu: number | string | null;
   updated_at: string | null;
@@ -38,12 +39,14 @@ export function canonicalPort(raw: string): { name: string; code: string | null 
   if (!clean || /all other|unknown|unassigned|panama canal/i.test(clean)) return null;
   return { name: formatEntryPortLabel(raw), code: null };
 }
-export function summarizePorts(rows: LaneRow[]): PortSummary[] {
+export function summarizePorts(rows: LaneRow[], registry: Record<string,string> = {}): PortSummary[] {
   const ports = new Map<string, Omit<PortSummary,"share"> & { hasTeu: boolean }>();
   let grandTotal = 0;
   for (const row of rows) {
     const raw = String(row.entry_port ?? "").trim();
-    const port = canonicalPort(raw);
+    const port = row.entry_port_code && registry[row.entry_port_code]
+      ? { name: registry[row.entry_port_code], code: row.entry_port_code }
+      : canonicalPort(raw);
     const n = Number(row.shipments);
     if (!port || !Number.isFinite(n) || n <= 0) continue;
     const key = port.code ?? port.name.toLowerCase();
@@ -71,7 +74,7 @@ async function getPortRows(companyKey: string) {
   let truncated = false;
   for (let offset=0; offset<MAX_ROWS; offset+=PER_PAGE) {
     const {data,error} = await supabase.from("lit_company_port_lanes")
-      .select("entry_port,shipments,teu,updated_at")
+      .select("entry_port,entry_port_code,shipments,teu,updated_at")
       .eq("company_id",slug)
       .order("entry_port",{ascending:true})
       .order("exit_port",{ascending:true})
@@ -93,7 +96,16 @@ export default function CompanyPortIntelligence({companyKey}:{companyKey:string|
     queryFn:()=>getPortRows(companyKey!),
     retry:1,
   });
-  const summaries=useMemo(()=>summarizePorts(data?.rows??[]),[data?.rows]);
+  const {data:canonicalPorts} = useQuery({
+    queryKey:["lit-ports", "registry"],
+    staleTime:30*60*1000,
+    queryFn:async ()=>{
+      const {data,error}=await supabase.from("lit_ports").select("port_code,display_name");
+      if(error) throw error;
+      return Object.fromEntries((data??[]).map(p=>[String(p.port_code),String(p.display_name)])) as Record<string,string>;
+    },
+  });
+  const summaries=useMemo(()=>summarizePorts(data?.rows??[],canonicalPorts??{}),[data?.rows,canonicalPorts]);
   const total=summaries.reduce((n,p)=>n+p.shipments,0);
   const gateway=summaries.filter(p=>p.code==="USLAX"||p.code==="USLGB");
   const gatewayTotal=gateway.reduce((n,p)=>n+p.shipments,0);
