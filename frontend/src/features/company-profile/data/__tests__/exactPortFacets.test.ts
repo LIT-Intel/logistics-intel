@@ -3,6 +3,7 @@ vi.mock("@/components/LaneMap",()=>({default:()=>null}));
 import {normalizeUnifiedShipments} from "../normalizeShipments";
 import {computeView,match} from "../selectors";
 import {toGlobeLanes} from "../../components/overview/LaneMap";
+import {withHistoricalPortEvidence} from "../historicalPortEvidence";
 import type {ProfileActions, ProfileState} from "../types";
 
 const base={
@@ -31,6 +32,20 @@ describe("exact-port integrity",()=>{
   expect(corridors).toHaveLength(1);
   expect(corridors[0].toMeta?.label).toMatch(/country centroid.*port unknown/i);
   expect(corridors[0].fromMeta?.label).toMatch(/illustrative country origin/i);
+ });
+ it("uses recorded historical Vung Tau to Savannah for the map without claiming a dated BOL port",()=>{
+  const ds=normalizeUnifiedShipments([base],new Date("2026-12-04"));
+  const plain=computeView(ds,state(0,ds.lastMi),actions);
+  const withPorts=withHistoricalPortEvidence(plain,[{
+    exit_port_country:"Vietnam",exit_port:"Vung Tau",entry_port:"Savannah, Georgia",entry_port_code:null,shipments:391
+  }]);
+  expect(withPorts.lanes[0].dPort).toBe("");
+  expect(withPorts.lanes[0].label).toContain("Savannah");
+  expect(withPorts.lanes[0].sub).toMatch(/historical/);
+  const mapped=toGlobeLanes(withPorts.lanes);
+  expect(mapped[0].fromMeta?.label).toContain("Vung Tau");
+  expect(mapped[0].toMeta?.label).toContain("Savannah");
+  expect(mapped[0].toMeta?.label).toContain("historical route");
  });
  it("offers a verified history arrival port as an exact-match filter",()=>{
   const source={...base,id:"two",bol_number:"BOL-2",ingest_source:"history",destination_port:"Long Beach, Ca"};

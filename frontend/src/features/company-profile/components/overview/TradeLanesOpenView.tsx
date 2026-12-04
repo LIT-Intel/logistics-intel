@@ -25,6 +25,7 @@ import { deltaToneDark, miLabel } from "../../data/format";
 import type { Metric, ProfileActions, ShipmentDataset } from "../../data/types";
 import { FONT_BODY, FONT_DISPLAY, FONT_MONO, useReducedMotion } from "../ui";
 import { toGlobeLanes } from "./LaneMap";
+import {withHistoricalPortEvidence,type HistoricalPortRow} from "../../data/historicalPortEvidence";
 import { ShareMapDialog } from "./ShareMapDialog";
 
 // ---------------------------------------------------------------- tokens
@@ -102,6 +103,7 @@ function Chip({
 export function TradeLanesOpenView(props: {
   ds: ShipmentDataset;
   companyName: string;
+  historicalPortRows?: HistoricalPortRow[];
   initialM0: number;
   initialM1: number;
   onClose: () => void;
@@ -237,12 +239,12 @@ export function TradeLanesOpenView(props: {
   // ---- derived data (all through computeView) ----------------------------
   const view = React.useMemo(
     () =>
-      computeView(
+      withHistoricalPortEvidence(computeView(
         ds,
         { m0, m1, preset: null, metric: effMetric, f: exactFacets, trace: null, hover: null, pins: [], intro: false, disp: null },
         inertActions,
-      ),
-    [ds, m0, m1, effMetric, exactFacets, inertActions],
+      ),props.historicalPortRows ?? []),
+    [ds, m0, m1, effMetric, exactFacets, inertActions, props.historicalPortRows],
   );
 
   const laneCoverage = React.useMemo(() => {
@@ -276,7 +278,7 @@ export function TradeLanesOpenView(props: {
   const detail = React.useMemo(
     () =>
       sel
-        ? computeView(
+        ? withHistoricalPortEvidence(computeView(
             ds,
             {
               m0,
@@ -291,9 +293,9 @@ export function TradeLanesOpenView(props: {
               disp: null,
             },
             inertActions,
-          )
+          ),props.historicalPortRows ?? [])
         : null,
-    [ds, m0, m1, effMetric, sel, exactFacets, inertActions],
+    [ds, m0, m1, effMetric, sel, exactFacets, inertActions, props.historicalPortRows],
   );
 
   const slv: LaneItem | undefined = sel ? view.lanes.find((l) => l.key === sel) : undefined;
@@ -583,7 +585,7 @@ export function TradeLanesOpenView(props: {
 
       {periodHasLanes && view.lanes.some(l=>!l.dPort) && (
         <div className="absolute bottom-20 left-1/2 z-[550] max-w-[min(560px,88vw)] -translate-x-1/2 rounded-lg border border-white/20 bg-[#0b192d]/95 px-4 py-2 text-center text-[11px] text-white shadow-lg">
-          Illustrative country-level corridors; mapped U.S. endpoints are not verified discharge ports. The historical Port Activity section shows recorded exact seaport pairs.
+          Historical source port pairs are used for named route endpoints where available; remaining corridors are illustrative country routes. Dated BOL arrival ports are not independently verified.
         </div>
       )}
             {/* Company-wide monthly totals and attributed BOLs are distinct evidence levels. */}

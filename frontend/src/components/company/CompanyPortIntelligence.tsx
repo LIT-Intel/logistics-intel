@@ -8,22 +8,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Anchor, ArrowUpRight, Database, ShieldCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
+import { useHistoricalPortRows, type PortLaneRow } from "@/features/company-profile/data/useHistoricalPortRows";
 import { formatEntryPortLabel } from "@/api/portLanes";
 const AppLaneMap = lazy(() => import("@/components/LaneMap"));
 import type { GlobeLane } from "@/components/GlobeCanvas";
 import { portCoords } from "@/features/company-profile/data/geo";
 
-const PER_PAGE = 500;
-const MAX_ROWS = 10000;
-type LaneRow = {
-  exit_port: string | null;
-  exit_port_country: string | null;
-  entry_port: string | null;
-  entry_port_code: string | null;
-  shipments: number | string | null;
-  teu: number | string | null;
-  updated_at: string | null;
-};
+type LaneRow = PortLaneRow;
 export type PortSummary = {
   code: string | null;
   name: string;
@@ -66,38 +57,13 @@ export function summarizePorts(rows: LaneRow[], registry: Record<string,string> 
     share: grandTotal > 0 ? (p.shipments / grandTotal) * 100 : 0,
   })).sort((a,b)=>b.shipments-a.shipments || a.name.localeCompare(b.name));
 }
-async function getPortRows(companyKey: string) {
-  const slug = companyKey.replace(/^company\//i, "").trim().toLowerCase();
-  const rows: LaneRow[] = [];
-  let truncated = false;
-  for (let offset=0; offset<MAX_ROWS; offset+=PER_PAGE) {
-    const {data,error} = await supabase.from("lit_company_port_lanes")
-      .select("exit_port,exit_port_country,entry_port,entry_port_code,shipments,teu,updated_at")
-      .eq("company_id",slug)
-      .order("entry_port",{ascending:true})
-      .order("exit_port",{ascending:true})
-      .range(offset,offset+PER_PAGE-1);
-    if (error) throw error;
-    const batch=(data??[]) as LaneRow[];
-    rows.push(...batch);
-    if (batch.length<PER_PAGE) return {rows,truncated:false};
-  }
-  truncated=true;
-  return {rows,truncated};
-}
 export default function CompanyPortIntelligence({companyKey}:{companyKey:string|null|undefined}) {
   const navigate=useNavigate();
   const [selectedPort,setSelectedPort]=useState("all");
   const [originText,setOriginText]=useState("");
   const [showMap,setShowMap]=useState(false);
   const [showAllPairs,setShowAllPairs]=useState(false);
-  const {data,isPending,isError}=useQuery({
-    queryKey:["profile-port-intelligence",companyKey],
-    enabled:Boolean(companyKey?.trim()),
-    staleTime:5*60*1000,
-    queryFn:()=>getPortRows(companyKey!),
-    retry:1,
-  });
+  const {data,isPending,isError}=useHistoricalPortRows(companyKey);
   const {data:canonicalPorts} = useQuery({
     queryKey:["lit-ports", "registry"],
     staleTime:30*60*1000,
