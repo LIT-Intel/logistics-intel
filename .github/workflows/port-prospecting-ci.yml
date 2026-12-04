@@ -4,6 +4,12 @@ on:
     paths:
       - "supabase/functions/_shared/port_prospecting.ts"
       - "supabase/functions/_shared/port_prospecting.test.ts"
+      - "frontend/src/components/company/CompanyPortIntelligence.tsx"
+      - "frontend/src/components/company/CompanyPortIntelligence.test.ts"
+      - "frontend/src/features/search/PortProspecting.tsx"
+      - "frontend/src/pages/CompanyProfileV2.tsx"
+      - "frontend/src/features/company-profile/CompanyProfileWorkspace.tsx"
+      - "supabase/migrations/*lit_port*"
       - "supabase/functions/importyeti-proxy/index.ts"
       - "supabase/functions/_shared/port_prospecting.deno.json"
       - ".github/workflows/port-prospecting-ci.yml"
@@ -13,6 +19,12 @@ on:
     paths:
       - "supabase/functions/_shared/port_prospecting.ts"
       - "supabase/functions/_shared/port_prospecting.test.ts"
+      - "frontend/src/components/company/CompanyPortIntelligence.tsx"
+      - "frontend/src/components/company/CompanyPortIntelligence.test.ts"
+      - "frontend/src/features/search/PortProspecting.tsx"
+      - "frontend/src/pages/CompanyProfileV2.tsx"
+      - "frontend/src/features/company-profile/CompanyProfileWorkspace.tsx"
+      - "supabase/migrations/*lit_port*"
       - "supabase/functions/importyeti-proxy/index.ts"
       - ".github/workflows/port-prospecting-ci.yml"
 permissions:
@@ -31,3 +43,21 @@ jobs:
         run: deno check --config supabase/functions/_shared/port_prospecting.deno.json supabase/functions/_shared/port_prospecting.ts
       - name: Run port prospecting unit tests
         run: deno test --config supabase/functions/_shared/port_prospecting.deno.json supabase/functions/_shared/port_prospecting.test.ts
+
+  frontend-port-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --ignore-scripts
+      - name: Test source-derived port identities
+        working-directory: frontend
+        run: npx vitest run src/components/company/CompanyPortIntelligence.test.ts
