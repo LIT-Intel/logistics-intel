@@ -22,27 +22,30 @@ import { EASE_OUT, FONT_DISPLAY, FONT_MONO, Overline, ShareBar } from "../ui";
 export function toGlobeLanes(lanes: ProfileView["lanes"]): GlobeLane[] {
   const out: GlobeLane[] = [];
   for (const l of lanes) {
+    // Do not draw a false ocean route to the US centroid when the BOL only
+    // contains a consignee city/country and has no verified discharge port.
+    if (!l.dPort || l.dPort === "—") continue;
     const dc = (l.key.split("-")[1] || "US").toUpperCase();
     const o = originCoords(l.oPort, l.oc);
     const d = destCoords(l.dPort, dc);
     if (!o || !d) continue;
     out.push({
       id: l.key,
-      from: l.origin || l.oc,
-      to: dc,
+      from: l.oPort ? l.oPort + " (source locality)" : l.origin || l.oc,
+      to: l.dPort,
       coords: [
         [o[1], o[0]],
         [d[1], d[0]],
       ],
       shipments: l.shipmentsN,
       fromMeta: {
-        label: l.origin || l.oc,
+        label: l.oPort ? l.oPort + " (source locality)" : l.origin || l.oc,
         countryCode: l.oc,
         countryName: l.origin || undefined,
         coords: [o[1], o[0]],
       },
       toMeta: {
-        label: l.dPort || "United States",
+        label: l.dPort,
         countryCode: dc,
         countryName: dc === "US" ? "United States" : undefined,
         coords: [d[1], d[0]],
