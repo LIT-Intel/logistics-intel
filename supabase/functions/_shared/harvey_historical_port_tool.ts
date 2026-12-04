@@ -1,4 +1,4 @@
-import { classifyPort, classifyTeu, verifiedPortCodes } from "./harvey_source_quality.ts";
+import { classifyPort, classifyTeu, verifiedPortAliases } from "./harvey_source_quality.ts";
 import type {ResearchPlan} from "./harvey_intent_planner.ts";
 
 export type HistoricalPortToolPlan={
@@ -35,11 +35,12 @@ export async function executeHistoricalPortTool(userClient:any,plan:HistoricalPo
     .order("shipments",{ascending:false}).limit(plan.limit+1);
   if(error)return {ok:false,error:"historical_port_query_failed"};
   const records=(data??[]) as Record<string,unknown>[];
-  const knownCodes=await verifiedPortCodes(userClient,records.slice(0,plan.limit).map(r=>r.entry_port_code));
+  const verifiedAliases=await verifiedPortAliases(userClient,"importyeti",
+    records.slice(0,plan.limit).map(r=>({code:r.entry_port_code,name:r.entry_port})));
   const rows=records.slice(0,plan.limit).filter(r=>r.exit_port&&r.entry_port).map(r=>({
     exit_port:t(r.exit_port),exit_port_country:t(r.exit_port_country),
     entry_port:t(r.entry_port),entry_port_code:t(r.entry_port_code,16),
-    entry_port_quality:knownCodes.has(String(r.entry_port_code ?? "").toUpperCase())
+    entry_port_quality:verifiedAliases.has(String(r.entry_port_code ?? "").toUpperCase()+"|"+String(r.entry_port ?? "").trim().toLowerCase())
       ? "verified_registry_code" : classifyPort(r.entry_port,r.entry_port_code).reason ?? "code_not_verified_in_registry",
     historical_recorded_shipments:Number.isFinite(Number(r.shipments))?Number(r.shipments):null,
     historical_reported_teu:classifyTeu(r.teu).value,
