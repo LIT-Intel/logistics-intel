@@ -3,13 +3,13 @@
  * Source: existing customs-derived lit_company_port_lanes rollup, NOT IY PowerQuery.
  * IMPORTANT: no date column for individual shipments; never label aggregates "12m".
  */
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Anchor, ArrowUpRight, Database, ShieldCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { formatEntryPortLabel } from "@/api/portLanes";
-import AppLaneMap from "@/components/LaneMap";
+const AppLaneMap = lazy(() => import("@/components/LaneMap"));
 import type { GlobeLane } from "@/components/GlobeCanvas";
 import { portCoords } from "@/features/company-profile/data/geo";
 
@@ -189,7 +189,7 @@ export default function CompanyPortIntelligence({companyKey}:{companyKey:string|
             </button>
           </div>
           {showMap && (mapLanes.length ? <div className="mt-3 overflow-hidden rounded-lg border border-slate-200">
-            <AppLaneMap lanes={mapLanes} height={320} variant="light" volumeScale />
+            <Suspense fallback={<div className="p-4 text-xs text-slate-500">Loading port map…</div>}><AppLaneMap lanes={mapLanes} height={320} variant="light" volumeScale /></Suspense>
             <p className="bg-white p-2 text-[11px] text-slate-500">Historical port-pair routes. Map positions are port-reference coordinates; no dated or BOL-specific routing is implied. Unresolved ports are excluded from the map.</p>
           </div>:<p className="mt-3 text-xs text-amber-700">No mapped port pairs with validated location references for this selection.</p>)}
           <div className="mt-3 max-h-56 space-y-1 overflow-y-auto" aria-label="Historical exact origin and destination ports">
