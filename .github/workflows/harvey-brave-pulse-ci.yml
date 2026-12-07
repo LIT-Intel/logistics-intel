@@ -79,6 +79,8 @@ jobs:
       - name: Install app dependencies
         working-directory: frontend
         run: npm ci --ignore-scripts
+      - name: Validate protected live Brave smoke runner syntax
+        run: node --check scripts/harvey/smoke-live-brave.mjs
       - name: Verify 1,000-scenario Harvey corpus
         working-directory: frontend
         run: npx vitest run src/lib/harvey/evals/harvey_v3_scenarios.test.ts
