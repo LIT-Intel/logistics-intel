@@ -7,7 +7,7 @@
  * never re-derives math.
  */
 import React from "react";
-import { Anchor, ArrowRight, Download, FileText } from "lucide-react";
+import { Download, FileText } from "lucide-react";
 import type { LanesView, ProfileView } from "../../data/selectors";
 import {
   CARD_SHADOW,
@@ -160,11 +160,9 @@ function LaneCard({ l, unitM, reduced }: { l: LaneD; unitM: string; reduced: boo
 export function TradeLanesTab({
   view,
   lanesView,
-  hqLabel,
 }: {
   view: ProfileView;
   lanesView: LanesView;
-  hqLabel?: string;
 }) {
   const reduced = useReducedMotion();
 
@@ -312,65 +310,6 @@ export function TradeLanesTab({
           </div>
         </Card>
       </div>
-
-      {/* d) domestic leg */}
-      <Card className="px-6 py-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <Overline>Domestic leg · port of entry{hqLabel ? " to " + hqLabel : ""}</Overline>
-            <div className="mt-[10px] flex items-baseline gap-2">
-              <span
-                className="text-[30px] font-semibold tracking-[-0.03em] [font-variant-numeric:tabular-nums]"
-                style={{ fontFamily: FONT_MONO }}
-              >
-                ~{lanesView.drayPerMonth}
-              </span>
-              <span className="text-[13px] text-[#64748b]">
-                inland truckloads per month · {lanesView.drayTotal} in period
-              </span>
-            </div>
-          </div>
-          <span
-            className="rounded-full px-[10px] py-[3px] text-[11px] font-semibold text-[#b45309]"
-            style={{ fontFamily: FONT_BODY, background: "rgba(245,158,11,0.12)" }}
-          >
-            Modeled from import BOLs
-          </span>
-        </div>
-        <div className="mt-4 flex flex-col gap-2">
-          {lanesView.dray.map((d) => (
-            <div
-              key={d.port}
-              className="grid items-center gap-3 rounded-[10px] bg-[#F8FAFC] px-[14px] py-3 text-[13px] [grid-template-columns:minmax(0,1fr)_90px_90px_110px]"
-            >
-              <span className="flex min-w-0 items-center gap-[10px]">
-                <Anchor size={14} className="shrink-0 text-[#64748b]" />
-                <span className="font-semibold">{d.port}</span>
-                <ArrowRight size={14} className="shrink-0 text-[#CBD5E1]" />
-                <span className="font-semibold">{hqLabel ?? "HQ"}</span>
-              </span>
-              <span
-                className="text-right text-[12px] font-medium text-[#64748b] [font-variant-numeric:tabular-nums]"
-                style={{ fontFamily: FONT_MONO }}
-              >
-                {d.miles == null ? "—" : `${d.miles} mi`}
-              </span>
-              <span
-                className="text-right text-[12px] font-semibold [font-variant-numeric:tabular-nums]"
-                style={{ fontFamily: FONT_MONO }}
-              >
-                {d.loads} loads
-              </span>
-              <span
-                className="text-right text-[12px] font-medium text-[#64748b] [font-variant-numeric:tabular-nums]"
-                style={{ fontFamily: FONT_MONO }}
-              >
-                {d.perMonth} / mo
-              </span>
-            </div>
-          ))}
-        </div>
-      </Card>
 
       {/* e) all trade lanes table */}
       <Card className="overflow-hidden">

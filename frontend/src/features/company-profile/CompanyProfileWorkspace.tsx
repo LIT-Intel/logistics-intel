@@ -254,7 +254,7 @@ export function CompanyProfileWorkspace({
                   </p>
                 )}
               </section>
-              <TradeLanesTab view={view} lanesView={lanesView} hqLabel={meta?.hq ?? undefined} />
+              <TradeLanesTab view={view} lanesView={lanesView} />
               {lanesExtras}
             </>
           )}
