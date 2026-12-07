@@ -1,6 +1,6 @@
 # Harvey public research — guarded integration acceptance
 
-Status: implemented on PR #219, **not enabled in production**.
+Status: Phase 1 database guardrails applied in LIT Supabase on 2026-12-07; **public research not enabled for users**.
 
 ## Required controls (all must pass)
 1. Signed-in user with active organization.
@@ -32,11 +32,19 @@ Status: implemented on PR #219, **not enabled in production**.
 ## Remaining release blockers
 Atomic per-org quota and commercial billing controls, TTL cache, validated API credentials in restricted test environment, and signed-in 401/403/429/provider E2E tests. Do not enable public research globally to substitute for this verification.
 
-## Atomic organization budget and TTL cache — prepared, not activated
-- Proposed SQL is staged in `scripts/security/harvey_brave_org_budget_PROPOSED.sql` and `scripts/security/harvey_brave_cache_PROPOSED.sql`. Neither script has been applied to Supabase.
+## Atomic organization budget and TTL cache — database deployed; feature disabled
+- Proposed SQL is staged in `scripts/security/harvey_brave_org_budget_PROPOSED.sql` and `scripts/security/harvey_brave_cache_PROPOSED.sql`. Both scripts were applied through tracked Supabase migrations on December 7, 2026 and are mirrored at `supabase/migrations/20261207162742_lit_harvey_brave_org_budget_guarded_20261207.sql` and `supabase/migrations/20261207162748_lit_harvey_brave_cache_guarded_20261207.sql`.
 - Before a paid provider request, the Edge Function performs a 15-minute **org-scoped** cache lookup using a SHA-256 hash of the normalized question. Cache failure denies the request rather than silently bypassing cost protection.
 - On cache miss, it checks the existing user limiter (5/hour), then an atomic organization daily reservation (25/day). A missing RPC denies the request. Provider failures still consume the reservation, preventing unbounded retry costs.
 - After a successful search it attempts to save the sanitized public result to the org cache. Cache errors are logged without exposing source records or API credentials.
 - The SQL functions are service-role only and require a separate reviewed deployment, ownership check and concurrent-reservation acceptance tests.
 - Restricted signed-in tests must demonstrate cache hits make **zero** Brave requests and budget exhaustion returns 429 before any provider request.
 - The full user experience remains unavailable while the feature flag and frontend switch are off.
+
+## Phase 1 verified deployment audit (2026-12-07)
+- Supabase applied tracked migrations `20261207162742` and `20261207162748`; tables `lit_harvey_brave_org_daily_budget` and `lit_harvey_brave_cache` are live.
+- Privilege audit: `anon` and `authenticated` have no SELECT/INSERT/UPDATE on either table and no EXECUTE on any of the 3 new RPCs. `service_role` retains required privileges.
+- Transaction-rolled-back tests passed: 3 permitted org reservations, #4 denied; unrelated user denied; cache read-after-write; cross-org read denied; malformed hash rejected; expired cached entry rejected; invalid daily caps rejected. Both tables have zero persisted test rows.
+- `harvey-public-research` Supabase Edge Function deployed as version 2 with `verify_jwt=true`, containing org allowlist, cache, per-user and org quota, sanitized Brave source output.
+- Production `harvey_brave_research_v1` rollout remains disabled. Frontend build-time research control has not been activated.
+- **Not yet validated:** concurrent budget reservations under separate simultaneous connections; a signed-in authorized end-to-end Brave request; provider credential status; live rate-limit and cache-hit HTTP responses. An unauthenticated smoke call from the available container failed due to DNS resolution, so it is not a valid application test.
