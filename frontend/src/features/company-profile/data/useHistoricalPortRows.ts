@@ -1,13 +1,16 @@
 import {useQuery} from "@tanstack/react-query";
 import {supabase} from "@/lib/supabase";
 import type {HistoricalPortRow} from "./historicalPortEvidence";
+import {toArchiveSlug} from "./useCompanyShipments";
 export type PortLaneRow=HistoricalPortRow & {
  teu:number | string | null;
  updated_at:string | null;
 };
 const PAGE=500,MAX=10000;
+const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function getPortRows(companyKey:string) {
- const slug=(companyKey.toLowerCase().startsWith("company/") ? companyKey.slice(8) : companyKey).trim().toLowerCase();
+ const slug=toArchiveSlug(companyKey)?.toLowerCase();
+ if(!slug)throw new Error("Missing company key for port evidence");
  const rows:PortLaneRow[]=[];
  for(let offset=0;offset<MAX;offset+=PAGE) {
   const {data,error}=await supabase.from("lit_company_port_lanes")
@@ -24,11 +27,34 @@ export async function getPortRows(companyKey:string) {
  return {rows,truncated:true};
 }
 export function useHistoricalPortRows(companyKey:string|null|undefined,enabled=true) {
- return useQuery({
-  queryKey:["profile-port-intelligence",companyKey],
-  enabled:enabled && Boolean(companyKey?.trim()),
+ const slug=toArchiveSlug(companyKey)?.toLowerCase() ?? null;
+ const isUuid=Boolean(slug && UUID_RE.test(slug));
+ // Shipment archives resolve UUID company identities to their source slug.
+ // Historical ports must use that SAME identity, or valid records disappear.
+ const identity=useQuery({
+   queryKey:["profile-port-identity",slug],
+   enabled:enabled && isUuid,
+   staleTime:5*60*1000,
+   queryFn:async()=>{
+     const {data,error}=await supabase.from("lit_companies")
+       .select("source_company_key").eq("id",slug!).maybeSingle();
+     if(error)throw error;
+     return toArchiveSlug(data?.source_company_key) ?? slug;
+   },
+   retry:1,
+ });
+ const sourceKey=isUuid ? identity.data : slug;
+ const portRows=useQuery({
+  queryKey:["profile-port-intelligence",sourceKey ?? slug],
+  enabled:enabled && Boolean(sourceKey),
   staleTime:5*60*1000,
-  queryFn:()=>getPortRows(companyKey!),
+  queryFn:()=>getPortRows(sourceKey!),
   retry:1,
  });
+ return {
+  ...portRows,
+  isError:identity.isError || portRows.isError,
+  isPending:(isUuid && identity.isPending) || portRows.isPending,
+  isFetching:identity.isFetching || portRows.isFetching,
+ };
 }
