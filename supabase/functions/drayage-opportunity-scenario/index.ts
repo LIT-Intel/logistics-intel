@@ -29,6 +29,30 @@ function resolveCity(company:{city:string|null,state:string|null,address_line1:s
  if(!/^[a-z .'-]{2,65}$/i.test(city)||!/^[A-Z]{2}$/.test(state))return null;
  return {city,state};
 }
+// Use the Census Bureau's current public-address-range geocoder first.
+// An address match is more defensible than routing to a city centroid.
+async function geocodeStreet(address:string,city:string,state:string){
+ const cleaned=address.replace(/,\s*(US|USA|United States(?: of America)?)\s*$/i,"").trim();
+ if(!cleaned||cleaned.length>240||!cleaned.toLowerCase().includes(city.toLowerCase()))
+  return null;
+ const url=new URL("https://geocoding.geo.census.gov/geocoder/locations/onelineaddress");
+ url.searchParams.set("address",cleaned);
+ url.searchParams.set("benchmark","Public_AR_Current");
+ url.searchParams.set("format","json");
+ try{
+  const response=await fetch(url,{headers:{Accept:"application/json"},
+   signal:AbortSignal.timeout(7000)});
+  if(!response.ok)return null;
+  const body=await response.json();
+  const match=body?.result?.addressMatches?.[0];
+  const lat=Number(match?.coordinates?.y),lon=Number(match?.coordinates?.x);
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||
+    lat<24||lat>50||lon< -125||lon> -66)return null;
+  const components=match?.addressComponents;
+  if(String(components?.state??"").toUpperCase()!==state)return null;
+  return {lat,lon,precision:"census_street" as const};
+ }catch{return null;}
+}
 async function geocode(city:string,state:string){
  const base="https://nominatim.openstreetmap.org/search";
  const url=new URL(base);
@@ -46,7 +70,7 @@ async function geocode(city:string,state:string){
   const p=Array.isArray(body)?body[0]:null;
   const lat=Number(p?.lat),lon=Number(p?.lon);
   return Number.isFinite(lat)&&Number.isFinite(lon) &&
-    lat>=24&&lat<=50&&lon>=-125&&lon<=-66?{lat,lon}:null;
+    lat>=24&&lat<=50&&lon>=-125&&lon<=-66?{lat,lon,precision:"nominatim_city" as const}:null;
  }catch{return null;}
 }
 Deno.serve(async(req)=>{
@@ -117,7 +141,8 @@ Deno.serve(async(req)=>{
   counts.set(normalized,row);
  }
  if(!historicalTotal)return fail("ImportYeti has no historical arrival-port mix for this company.");
- const geo=await geocode(destination.city,destination.state);
+ const geo=(await geocodeStreet(cap(company.address_line1),destination.city,destination.state))
+   ??(await geocode(destination.city,destination.state));
  if(!geo)return fail("Unable to validate the destination city coordinates; no guessed routing cost was calculated.");
 
  const diesel=await fetchLatestDieselPrice(auth.admin);
@@ -144,15 +169,19 @@ Deno.serve(async(req)=>{
  }
  const out=computeScenario(annualTeu,historicalTotal,modeled);
  if(!out)return fail("No road-verified drayage lanes within 500 miles could be calculated. No BOL port was inferred.");
+ const uncertainty=geo.precision==="census_street"?0.25:0.40;
  return json({
   ok:true,available:true,method:"historical_port_mix_to_company_address",
   confidence:"low", read_only:true, provider:"ImportYeti",
   year_start:months[11].month_date, year_end:months[0].month_date,
   destination_city:destination.city,destination_state:destination.state,
+  destination_precision:geo.precision,
   annual_teu:annualTeu, historical_shipments:historicalTotal,
   routes_without_road_distance:unavailableRoutes,
   fuel_rate_source:diesel!=null?"EIA diesel indexed":"flat fuel fallback",
   ...out,
-  disclaimer:"Low-confidence planning scenario: historic company port shares, 12-month TEU, modeled 40FT unit cost and route distance to company address. Does not establish actual BOL port, destination facility, carrier charge or quote. Ports over 500 miles excluded.",
+  low:Math.round(out.value*(1-uncertainty)),
+  high:Math.round(out.value*(1+uncertainty)),
+  disclaimer:"Low-confidence planning scenario: historic company port shares, 12-month TEU, modeled 40FT unit cost and road distance to reported company location (street-matched if Census lookup succeeds; city centroid otherwise). Does not establish actual BOL port, destination facility, carrier charge or quote. Ports over 500 miles excluded.",
  });
 });
