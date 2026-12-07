@@ -79,6 +79,8 @@ jobs:
       - name: Install app dependencies
         working-directory: frontend
         run: npm ci --ignore-scripts
+      - name: Verify secret-free Brave provider/cache acceptance simulation
+        run: node --test scripts/harvey/brave-live-smoke-core.test.mjs
       - name: Validate protected live Brave smoke runner syntax
         run: node --check scripts/harvey/smoke-live-brave.mjs
       - name: Verify 1,000-scenario Harvey corpus
