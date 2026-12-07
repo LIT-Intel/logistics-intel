@@ -15,7 +15,7 @@ import { computeLanes, computeView } from "./data/selectors";
 import { useCountUp } from "./data/useCountUp";
 import { useShipmentDataset, type AirCoverageSummary } from "./data/useCompanyShipments";
 import { useHistoricalPortRows } from "./data/useHistoricalPortRows";
-import { withHistoricalPortEvidence, decorateLaneCards } from "./data/historicalPortEvidence";
+import { withHistoricalPortEvidence, decorateLaneCards, summarizeHistoricalPortPairs } from "./data/historicalPortEvidence";
 import { useProfileState } from "./data/useProfileState";
 import { sourceServiceMix, type ServiceMix } from "./data/serviceMix";
 import { Card, FONT_BODY, FONT_DISPLAY } from "./components/ui";
@@ -47,6 +47,8 @@ export interface WorkspaceHandle {
   view: ReturnType<typeof computeView> | null;
   lanesView: ReturnType<typeof computeLanes> | null;
   historicalPortRows: import("./data/historicalPortEvidence").HistoricalPortRow[];
+  historicalPortLoading: boolean;
+  historicalPortError: boolean;
 }
 
 export function useCompanyProfileWorkspace(
@@ -80,7 +82,7 @@ export function useCompanyProfileWorkspace(
     [dataset, ready, state, actions, historicalPortRows],
   );
 
-  return { historicalPortRows, airSummary: demoDataset ? null : fetched.airSummary, serviceMix: sourceServiceMix(sourceLoads), dataset, loading, detailsLoading: demoDataset ? false : fetched.detailsLoading, dataError: demoDataset ? false : fetched.dataError, isSnapshotFallback, state, actions, extra, ready, view, lanesView };
+  return { historicalPortRows, historicalPortLoading:historicalPortQuery.isPending && historicalPortQuery.isFetching, historicalPortError:historicalPortQuery.isError, airSummary: demoDataset ? null : fetched.airSummary, serviceMix: sourceServiceMix(sourceLoads), dataset, loading, detailsLoading: demoDataset ? false : fetched.detailsLoading, dataError: demoDataset ? false : fetched.dataError, isSnapshotFallback, state, actions, extra, ready, view, lanesView };
 }
 
 export interface CompanyProfileWorkspaceProps {
@@ -215,6 +217,38 @@ export function CompanyProfileWorkspace({
           {tab === "lanes" && lanesView && (
             <>
               {lanesTopSlot}
+              <section aria-label="Historical U.S. port evidence" className="rounded-xl border border-slate-200 bg-white p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-slate-900">Historically recorded arrival ports</h3>
+                  <span className="text-[11px] text-slate-500">All-time company-level source · Not attributed to selected BOLs</span>
+                </div>
+                {workspace.historicalPortError ? (
+                  <p className="mt-2 text-xs text-amber-700" role="alert">
+                    Historical port records could not be loaded. This is a data-access error, not proof that no port activity exists.
+                    <button type="button" className="ml-2 underline" onClick={() => void queryClient.invalidateQueries({queryKey:["profile-port-intelligence"]})}>Retry</button>
+                  </p>
+                ) : workspace.historicalPortLoading ? (
+                  <p className="mt-2 text-xs text-slate-500" role="status">Loading historical port evidence…</p>
+                ) : workspace.historicalPortRows.length ? (
+                  <>
+                    <p className="mt-1 text-xs text-slate-600">
+                      {workspace.historicalPortRows.length.toLocaleString()} historical port-pair records. Arrival ports below are recorded names, not independently validated UN/LOCODE identities or proof of a port for a dated BOL.
+                    </p>
+                    <div className="mt-3 grid gap-2 md:grid-cols-2">
+                      {summarizeHistoricalPortPairs(workspace.historicalPortRows).slice(0,6).map(pair => (
+                        <div key={pair.originCountry+"|"+pair.originPort+"|"+pair.entryPort} className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                          <p className="text-xs font-semibold text-slate-800">{pair.originCountry}: {pair.originPort} → {pair.entryPort}</p>
+                          <p className="mt-1 text-[11px] text-slate-600">{pair.historicalShipments.toLocaleString()} historically recorded shipments · Date not established · Arrival code {pair.entryPortCode ? "reported, pending independent validation" : "not supplied"}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="mt-2 text-xs text-slate-600">
+                    No historical port pairs were returned by this lookup. This does not mean the company has no imported shipments.
+                  </p>
+                )}
+              </section>
               <TradeLanesTab view={view} lanesView={lanesView} hqLabel={meta?.hq ?? undefined} />
               {lanesExtras}
             </>
