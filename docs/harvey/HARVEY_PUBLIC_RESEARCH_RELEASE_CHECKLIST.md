@@ -64,3 +64,7 @@ Atomic per-org quota and commercial billing controls, TTL cache, validated API c
 - Label PR #219 `run-live-brave-smoke` and approve the protected environment. The test signs in normally, issues one uncached real Brave request with a fixed broad freight query, verifies HTTPS source citations, repeats the same request and asserts a cache hit and identical sources. A cached first request fails the test rather than masquerading as a fresh provider success; rerun after TTL if necessary.
 - After the test, disable the feature flag again and verify no other workspace was allowlisted. Review provider billable usage, per-user limiter and org budget. The workflow must never modify flags or credentials itself.
 - **Not executed in this conversation:** no test-account credentials or signed-in user JWT are accessible to the assistant's connected tools, so the manually triggered signed-in provider request remains an explicit release gate.
+
+## Explicit production kill-switch (2026-12-07)
+- Added `lit_feature_flags` row `harvey_brave_research_v1` in LIT with `global_kill=true`, `rollout=0` and release status `locked_pending_authenticated_smoke`. This creates an auditable default-deny state; the feature remains unavailable.
+- The insert is recorded in `scripts/security/harvey_brave_feature_lock_applied_20261207.sql`. No automatic or broad rollout is permitted; the server-side allowlist and approved live acceptance runner must be configured before temporarily changing it for a controlled test.
