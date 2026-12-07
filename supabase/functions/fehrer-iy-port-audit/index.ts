@@ -75,7 +75,7 @@ Deno.serve(async(req:Request)=>{
          trigger_type:TRIGGER_TYPES.ADMIN,source:"fehrer-port-audit",
          user_id:auth.user.id,company_id:request.company_id,
          status:response.status===404?"not_found":"error",metadata:{bol_id:bolId},
-         credits_consumed:0,
+         credits_consumed:null, // Conservative: upstream may charge even for unsuccessful lookups.
        });
        return json({ok:false,error:"provider_error",status:response.status,completed:results.length},503);
      }
