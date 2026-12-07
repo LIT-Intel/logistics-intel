@@ -64,7 +64,6 @@ import { StoryHeader } from "@/features/company-profile/components/StoryHeader";
 import { ContactsTab } from "@/features/company-profile/components/contacts/ContactsTab";
 // Rehomed Supply-Chain cards (that tab is now MX-only; design handoff #2):
 import BuyingIntentTile from "@/components/intent/BuyingIntentTile";
-import InlandFreightCard from "@/components/company/InlandFreightCard";
 import RelationshipIntelCard from "@/components/company/RelationshipIntelCard";
 import CDPForwarders from "@/components/company/CDPForwarders";
 import AddToCampaignModal from "@/components/command-center/AddToCampaignModal";
@@ -2847,7 +2846,6 @@ function ProfilePanel({ rawId }: { rawId: string }) {
                 />
               }
               lanesTopSlot={<CompanyPortIntelligence companyKey={v2CompanyKey} />}
-              lanesExtras={<InlandFreightCard companyId={v2CompanyKey} />}
               shareCompany={
                 v2CompanyKey ? { key: v2CompanyKey, uuid: bundle?.identity?.id ?? null } : null
               }
