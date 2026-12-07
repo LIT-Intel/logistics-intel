@@ -15,7 +15,7 @@ import { computeLanes, computeView } from "./data/selectors";
 import { useCountUp } from "./data/useCountUp";
 import { useShipmentDataset, type AirCoverageSummary } from "./data/useCompanyShipments";
 import { useHistoricalPortRows } from "./data/useHistoricalPortRows";
-import { withHistoricalPortEvidence, decorateLaneCards, summarizeHistoricalPortPairs } from "./data/historicalPortEvidence";
+import { withHistoricalPortEvidence, decorateLaneCards, summarizeHistoricalArrivalPorts } from "./data/historicalPortEvidence";
 import { useProfileState } from "./data/useProfileState";
 import { sourceServiceMix, type ServiceMix } from "./data/serviceMix";
 import { Card, FONT_BODY, FONT_DISPLAY } from "./components/ui";
@@ -232,16 +232,21 @@ export function CompanyProfileWorkspace({
                 ) : workspace.historicalPortRows.length ? (
                   <>
                     <p className="mt-1 text-xs text-slate-600">
-                      {workspace.historicalPortRows.length.toLocaleString()} historical port-pair records. Arrival ports below are recorded names, not independently validated UN/LOCODE identities or proof of a port for a dated BOL.
+                      ImportYeti source-reported destinations from {workspace.historicalPortRows.length.toLocaleString()} historical port-pair records. Counts are historical, not totals for the selected date range.
                     </p>
                     <div className="mt-3 grid gap-2 md:grid-cols-2">
-                      {summarizeHistoricalPortPairs(workspace.historicalPortRows).slice(0,6).map(pair => (
-                        <div key={pair.originCountry+"|"+pair.originPort+"|"+pair.entryPort} className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                          <p className="text-xs font-semibold text-slate-800">{pair.originCountry}: {pair.originPort} → {pair.entryPort}</p>
-                          <p className="mt-1 text-[11px] text-slate-600">{pair.historicalShipments.toLocaleString()} historically recorded shipments · Date not established · Arrival code {pair.entryPortCode ? "reported, pending independent validation" : "not supplied"}</p>
+                      {summarizeHistoricalArrivalPorts(workspace.historicalPortRows).slice(0,8).map(port => (
+                        <div key={port.originCountry+"|"+port.arrivalPort} className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Reported U.S. arrival port · ImportYeti</p>
+                          <p className="mt-1 text-sm font-semibold text-slate-900">{port.arrivalPort}</p>
+                          <p className="mt-1 text-xs text-slate-700">{port.originCountry} → {port.arrivalPort}</p>
+                          <p className="mt-1 text-[11px] text-slate-600">{port.historicalShipments.toLocaleString()} historical shipments · Origins: {port.originPorts.join(", ")}</p>
                         </div>
                       ))}
                     </div>
+                    <p className="mt-3 text-[11px] text-amber-800">
+                      Source-reported port name, not an independently verified port code. These historical records do not identify the arrival port for an individual BOL in the selected period.
+                    </p>
                   </>
                 ) : (
                   <p className="mt-2 text-xs text-slate-600">
