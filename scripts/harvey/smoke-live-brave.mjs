@@ -55,6 +55,7 @@ async function search(){
   return body;
 }
 const first=await search();
+if(first.cache_hit!==false)throw Error("Initial search was cached; cannot verify live provider. Re-run after 15-minute TTL.");
 const second=await search();
 if(second.cache_hit!==true)throw Error("Second identical request was not cached");
 if(JSON.stringify(first.sources)!==JSON.stringify(second.sources))
