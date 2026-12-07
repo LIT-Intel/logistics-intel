@@ -37,3 +37,22 @@ describe("historical port evidence contract",()=>{
   expect(result.lanesD[0].valN).toBe(33);
  });
 });
+
+describe("Fehrer historical port provenance regression (#221)",()=>{
+ const fehrer=[
+  {exit_port_country:"Germany",exit_port:"Bremerhaven",entry_port:"Charleston, South Carolina",entry_port_code:null,shipments:3795},
+  {exit_port_country:"Germany",exit_port:"Stade",entry_port:"Charleston, South Carolina",entry_port_code:null,shipments:1906},
+  {exit_port_country:"Germany",exit_port:"Bremerhaven",entry_port:"Savannah, Georgia",entry_port_code:null,shipments:109},
+  {exit_port_country:"Taiwan",exit_port:"Taipei",entry_port:"Charleston, South Carolina",entry_port_code:null,shipments:102},
+ ];
+ it("shows a historical German-origin Charleston route but never fills the dated BOL port",()=>{
+  const view={lanes:[{key:"DE-US",oc:"DE",origin:"Germany",label:"Germany → U.S. · arrival port unverified",sub:"",shipmentsN:21,dPort:"",oPort:""}],story:{topLane:"Germany → U.S. · arrival port unverified",shipments:"21"}} as unknown as ProfileView;
+  const decorated=withHistoricalPortEvidence(view,fehrer);
+  expect(decorated.lanes[0].label).toContain("Charleston");
+  expect(decorated.lanes[0].sub).toContain("3795 historical shipments");
+  expect(decorated.lanes[0].dPort).toBe("");
+  expect(decorated.lanes[0].shipmentsN).toBe(21);
+  expect(decorated.story.shipments).toBe("21");
+  expect(fehrer.every(x=>x.entry_port_code===null)).toBe(true);
+ });
+});
