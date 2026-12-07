@@ -1,0 +1,38 @@
+name: Drayage opportunity model and frontend regression
+on:
+  pull_request:
+    paths:
+      - "frontend/src/components/company/CDPRevenueOpportunity.tsx"
+      - "frontend/src/lib/revenueOpportunity.ts"
+      - "frontend/src/lib/__tests__/revenueOpportunityDrayageScenario.test.ts"
+      - "supabase/functions/drayage-opportunity-scenario/**"
+      - "supabase/functions/_shared/drayage_opportunity_scenario*"
+      - ".github/workflows/drayage-opportunity-ci.yml"
+permissions:
+  contents: read
+jobs:
+  verify-scenario:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Verify weighted scenario math, exclusion and unknown mileage
+        run: deno test --no-config supabase/functions/_shared/drayage_opportunity_scenario.test.ts
+      - name: Typecheck guarded scenario Edge Function
+        run: deno check --no-config supabase/functions/drayage-opportunity-scenario/index.ts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend
+        working-directory: frontend
+        run: npm ci
+      - name: Verify Revenue Opportunity modeling and error states
+        working-directory: frontend
+        run: npx vitest run src/lib/__tests__/revenueOpportunityDrayageScenario.test.ts
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build

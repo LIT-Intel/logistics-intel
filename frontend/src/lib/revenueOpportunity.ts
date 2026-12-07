@@ -135,6 +135,27 @@ export type RevenueOpportunityReport = {
 
 // ---------- Inputs container --------------------------------------------
 
+export type DrayagePlanningScenario = {
+  method: "historical_port_mix_to_company_address";
+  value: number;
+  low: number;
+  high: number;
+  annual_teu: number;
+  modeledTeu: number;
+  excludedTeu: number;
+  coveragePct: number;
+  destination_city: string;
+  destination_state: string;
+  fuel_rate_source: string;
+  destination_precision: "census_street" | "nominatim_city";
+  year_start: string;
+  year_end: string;
+  breakdown: Array<{
+    port: string; code: string; miles: number; sharePct: number;
+    allocatedTeu: number; estimatedUsd: number;
+  }>;
+};
+
 export type RevenueOpportunityInputs = {
   companyName?: string | null;
   /** Total shipments in the last 12 months. */
@@ -165,6 +186,8 @@ export type RevenueOpportunityInputs = {
    * `{ status: 'not_calculated' }` instead of fabricating a fallback.
    */
   drayageRollupRoutes?: DrayageRollupRouteRow[] | null;
+  drayagePlanningScenario?: DrayagePlanningScenario | null;
+  drayageUnavailableReason?: string | null;
 };
 
 // ---------- Helpers ------------------------------------------------------
@@ -376,6 +399,35 @@ function sizeDrayage(inputs: RevenueOpportunityInputs): ServiceLineEstimate {
     };
   }
 
+  // When BOLs lack exact port/city fields, a bounded planning scenario may
+  // use company-wide historical arrival ports and a company address. It is
+  // explicitly NOT a BOL-specific shipment cost or observed invoice.
+  const scenario=inputs.drayagePlanningScenario;
+  if(scenario && scenario.method==="historical_port_mix_to_company_address" &&
+     Number.isFinite(scenario.value) && scenario.value>0) {
+    return {
+      serviceLine:"Drayage · modeled scenario",
+      value:scenario.value,
+      confidence:"low",
+      status:"ok",
+      reason:`Planning estimate, not observed drayage: historical ImportYeti port mix × latest 12-month TEU × OSRM road-mile unit cost to reported company location (${scenario.destination_precision==="census_street"?"Census-matched street address":"city centroid"}). Routes over 500 miles excluded; volume never redistributed.`,
+      inputs:[
+        {label:"12-month TEU",value:scenario.annual_teu.toLocaleString()},
+        {label:"Modeled / excluded TEU",value:`${scenario.modeledTeu.toLocaleString()} / ${scenario.excludedTeu.toLocaleString()}`},
+        {label:"Port mix covered",value:`${scenario.coveragePct}%`},
+        {label:"Destination assumption",value:`${scenario.destination_city}, ${scenario.destination_state}`},
+        {label:"Fuel",value:scenario.fuel_rate_source},
+        {label:"Destination geocode",value:scenario.destination_precision==="census_street"?"Census street address":"City centroid (wider range)"},
+        {label:"Scenario range",value:`${scenario.low.toLocaleString()}–${scenario.high.toLocaleString()}`},
+      ],
+      breakdown:scenario.breakdown.map(r=>({
+        route:`${r.port} → ${scenario.destination_city}, ${scenario.destination_state} (${r.miles} road mi; ${r.sharePct}% historic)`,
+        cost:r.estimatedUsd,
+        containers:Math.round(r.allocatedTeu/1.8),
+      })),
+    };
+  }
+
   // No rollup at all — return a `not_calculated` status instead of the
   // misleading $1,200 × FCL count fallback. UI should render a
   // "Compute now" affordance that invokes pulse-drayage-recompute.
@@ -385,7 +437,7 @@ function sizeDrayage(inputs: RevenueOpportunityInputs): ServiceLineEstimate {
     confidence: "insufficient_data",
     status: "not_calculated",
     reason:
-      "No drayage estimates computed yet for this company. Click 'Compute now' to build the rollup from BOL data.",
+      inputs.drayageUnavailableReason || "No verified BOL-level drayage costs are available; route-based planning scenario is awaiting source/mileage validation.",
     inputs: [],
   };
 }
