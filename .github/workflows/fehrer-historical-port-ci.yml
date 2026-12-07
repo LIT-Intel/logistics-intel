@@ -1,0 +1,27 @@
+name: Fehrer historical port evidence regression
+on:
+  pull_request:
+    paths:
+      - "frontend/src/features/company-profile/**"
+      - ".github/workflows/fehrer-historical-port-ci.yml"
+permissions:
+  contents: read
+jobs:
+  verify-port-provenance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend
+        working-directory: frontend
+        run: npm ci
+      - name: Verify Fehrer provenance and exact-port facets
+        working-directory: frontend
+        run: npx vitest run src/features/company-profile/data/__tests__/historicalPortEvidence.test.ts src/features/company-profile/data/__tests__/exactPortFacets.test.ts
+      - name: Build Company Profile frontend
+        working-directory: frontend
+        run: npm run build
