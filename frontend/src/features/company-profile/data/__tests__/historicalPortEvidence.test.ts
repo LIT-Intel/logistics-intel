@@ -49,7 +49,7 @@ describe("Fehrer historical port provenance regression (#221)",()=>{
   const view={lanes:[{key:"DE-US",oc:"DE",origin:"Germany",label:"Germany → U.S. · arrival port unverified",sub:"",shipmentsN:21,dPort:"",oPort:""}],story:{topLane:"Germany → U.S. · arrival port unverified",shipments:"21"}} as unknown as ProfileView;
   const decorated=withHistoricalPortEvidence(view,fehrer);
   expect(decorated.lanes[0].label).toContain("Charleston");
-  expect(decorated.lanes[0].sub).toContain("3795 historical shipments");
+  expect(decorated.lanes[0].sub).toContain("3,795 historical shipments");
   expect(decorated.lanes[0].dPort).toBe("");
   expect(decorated.lanes[0].shipmentsN).toBe(21);
   expect(decorated.story.shipments).toBe("21");
