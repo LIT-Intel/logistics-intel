@@ -147,6 +147,7 @@ export type DrayagePlanningScenario = {
   destination_city: string;
   destination_state: string;
   fuel_rate_source: string;
+  destination_precision: "census_street" | "nominatim_city";
   year_start: string;
   year_end: string;
   breakdown: Array<{
@@ -409,14 +410,15 @@ function sizeDrayage(inputs: RevenueOpportunityInputs): ServiceLineEstimate {
       value:scenario.value,
       confidence:"low",
       status:"ok",
-      reason:`Planning estimate, not observed drayage: historical ImportYeti port mix × latest 12-month TEU × OSRM road-mile unit cost to stated company address. Only routes ≤500 miles counted; excluded volume is not redistributed.`,
+      reason:`Planning estimate, not observed drayage: historical ImportYeti port mix × latest 12-month TEU × OSRM road-mile unit cost to reported company location (${scenario.destination_precision==="census_street"?"Census-matched street address":"city centroid"}). Routes over 500 miles excluded; volume never redistributed.`,
       inputs:[
         {label:"12-month TEU",value:scenario.annual_teu.toLocaleString()},
         {label:"Modeled / excluded TEU",value:`${scenario.modeledTeu.toLocaleString()} / ${scenario.excludedTeu.toLocaleString()}`},
         {label:"Port mix covered",value:`${scenario.coveragePct}%`},
         {label:"Destination assumption",value:`${scenario.destination_city}, ${scenario.destination_state}`},
         {label:"Fuel",value:scenario.fuel_rate_source},
-        {label:"Range (±25%)",value:`${scenario.low.toLocaleString()}–${scenario.high.toLocaleString()}`},
+        {label:"Destination geocode",value:scenario.destination_precision==="census_street"?"Census street address":"City centroid (wider range)"},
+        {label:"Scenario range",value:`${scenario.low.toLocaleString()}–${scenario.high.toLocaleString()}`},
       ],
       breakdown:scenario.breakdown.map(r=>({
         route:`${r.port} → ${scenario.destination_city}, ${scenario.destination_state} (${r.miles} road mi; ${r.sharePct}% historic)`,
