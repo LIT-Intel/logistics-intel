@@ -5,7 +5,7 @@ const scenario:DrayagePlanningScenario={
  value:475000,low:356250,high:593750,
  annual_teu:830,modeledTeu:720,excludedTeu:110,coveragePct:86.7,
  destination_city:"Duncan",destination_state:"SC",
- fuel_rate_source:"EIA diesel indexed",
+ fuel_rate_source:"EIA diesel indexed",destination_precision:"census_street",
  year_start:"2025-12-01",year_end:"2026-11-01",
  breakdown:[{port:"Charleston, South Carolina",code:"USCHS",miles:190,
   sharePct:86.7,allocatedTeu:720,estimatedUsd:475000}],
