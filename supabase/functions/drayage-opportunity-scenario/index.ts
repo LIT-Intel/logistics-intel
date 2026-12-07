@@ -58,6 +58,13 @@ Deno.serve(async(req)=>{
  const {data:member,error:memberError}=await auth.admin.from("org_members")
    .select("org_id").eq("user_id",auth.user.id).eq("status","active").limit(1).maybeSingle();
  if(memberError||!member?.org_id)return json({ok:false,error:"active_org_required"},403);
+ // Limit external Nominatim/OSRM calls. The existing RPC is service-only.
+ const {data:allowed,error:rateError}=await auth.admin.rpc("check_rate_limit",{
+  p_user_id:auth.user.id,p_endpoint:"drayage-opportunity-scenario",
+  p_max_requests:10,p_window_minutes:1440,
+ });
+ if(rateError || typeof allowed!=="boolean")return json({ok:false,error:"rate_limit_unavailable"},503);
+ if(!allowed)return json({ok:false,error:"rate_limit_exceeded"},429);
  let request:unknown;
  try{const raw=await req.text();if(raw.length>350) return json({ok:false,error:"invalid_request"},422);request=JSON.parse(raw);}catch{return json({ok:false,error:"invalid_json"},400);}
  const key=cap((request as Record<string,unknown>)?.source_company_key).replace(/^\/?company\//i,"").toLowerCase();
@@ -115,8 +122,10 @@ Deno.serve(async(req)=>{
 
  const diesel=await fetchLatestDieselPrice(auth.admin);
  const modeled:ScenarioRoute[]=[];
+ // Top five named ports cover the majority of company history in the
+ // standard ImportYeti case. The others remain in the denominator.
  let unavailableRoutes=0;
- for(const [name,port] of counts){
+ for(const [name,port] of [...counts.entries()].sort((a,b)=>b[1].shipments-a[1].shipments).slice(0,5)){
   const point=PORTS[name];
   const result=await routeMiles({
    fromLat:point.lat,fromLon:point.lon,toLat:geo.lat,toLon:geo.lon,
