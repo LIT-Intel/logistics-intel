@@ -35,7 +35,7 @@ const BOL_COLS =
 export const toArchiveSlug = (companyKey: string | null | undefined): string | null => {
   const k = (companyKey ?? "").trim();
   if (!k) return null;
-  return k.replace(/^company\//, "");
+  return k.replace(/^\/?company\//i, "");
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
