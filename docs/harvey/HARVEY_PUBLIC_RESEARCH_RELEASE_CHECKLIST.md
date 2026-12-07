@@ -48,3 +48,10 @@ Atomic per-org quota and commercial billing controls, TTL cache, validated API c
 - `harvey-public-research` Supabase Edge Function deployed as version 2 with `verify_jwt=true`, containing org allowlist, cache, per-user and org quota, sanitized Brave source output.
 - Production `harvey_brave_research_v1` rollout remains disabled. Frontend build-time research control has not been activated.
 - **Not yet validated:** concurrent budget reservations under separate simultaneous connections; a signed-in authorized end-to-end Brave request; provider credential status; live rate-limit and cache-hit HTTP responses. An unauthenticated smoke call from the available container failed due to DNS resolution, so it is not a valid application test.
+
+## Concurrent budget stress verification (2026-12-07)
+- Used six simultaneous **independent** Supabase SQL sessions against one eligible active test organization's daily budget with `p_daily_cap=1`.
+- Exactly **one** reservation returned true; the remaining **five** returned false. The stored counter was **1**, not 6.
+- The one test budget row was deleted immediately after verification; no paid Brave request was sent. The research flag remained off throughout.
+- CI additionally checks the deployed `harvey-public-research` function rejects unauthenticated POSTs with HTTP 401; the CI result must pass before this is counted as independently verified.
+- A successful actual Brave response with a valid, scoped user JWT has NOT been tested. That requires a strictly allowlisted test organization, server-only credentials, and a controlled rollout.
