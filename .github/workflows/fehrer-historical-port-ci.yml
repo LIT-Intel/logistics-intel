@@ -4,6 +4,8 @@ on:
     paths:
       - "frontend/src/features/company-profile/**"
       - "supabase/functions/_shared/fehrer_port_reconciliation*"
+      - "supabase/functions/_shared/fehrer_iy_port_audit*"
+      - "supabase/functions/fehrer-iy-port-audit/**"
       - ".github/workflows/fehrer-historical-port-ci.yml"
 permissions:
   contents: read
@@ -17,6 +19,10 @@ jobs:
           deno-version: v2.x
       - name: Verify exact-BOL port resolution denies unmatched and conflicting identity
         run: deno test --no-config supabase/functions/_shared/fehrer_port_reconciliation.test.ts
+      - name: Verify bounded ImportYeti diagnostic is fail-closed
+        run: deno test --no-config supabase/functions/_shared/fehrer_iy_port_audit.test.ts
+      - name: Typecheck admin-only BOL audit Edge Function
+        run: deno check --no-config supabase/functions/fehrer-iy-port-audit/index.ts
       - uses: actions/setup-node@v4
         with:
           node-version: 22
