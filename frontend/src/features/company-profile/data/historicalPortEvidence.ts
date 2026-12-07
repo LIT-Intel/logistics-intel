@@ -51,6 +51,37 @@ export function summarizeHistoricalPortPairs(rows: HistoricalPortRow[]): Histori
   }
   return [...aggregated.values()].sort((a,b)=>b.historicalShipments-a.historicalShipments);
 }
+/** Unique arrival-port destinations grouped across origin ports, for a truthful
+ * company-level display. Historical counts are NOT dated-BOL totals. */
+export type HistoricalArrivalPort = {
+  originCountry: string;
+  arrivalPort: string;
+  historicalShipments: number;
+  originPorts: string[];
+};
+export function summarizeHistoricalArrivalPorts(
+  rows: HistoricalPortRow[], countryCode?: string,
+): HistoricalArrivalPort[] {
+  const all = summarizeHistoricalPortPairs(rows);
+  const code = cleaned(countryCode).toLowerCase();
+  const match = code
+    ? new Set([norm(code),norm(codeName(code.toUpperCase())),norm(aliases[code])])
+    : null;
+  const groups = new Map<string,HistoricalArrivalPort>();
+  for(const p of all) {
+    if(match && !match.has(norm(p.originCountry)))continue;
+    const key = norm(p.originCountry)+"|"+norm(p.entryPort);
+    const current = groups.get(key) ?? {
+      originCountry:p.originCountry, arrivalPort:p.entryPort,
+      historicalShipments:0, originPorts:[],
+    };
+    current.historicalShipments += p.historicalShipments;
+    if(!current.originPorts.includes(p.originPort)) current.originPorts.push(p.originPort);
+    groups.set(key,current);
+  }
+  return [...groups.values()].sort((a,b)=>b.historicalShipments-a.historicalShipments ||
+    a.arrivalPort.localeCompare(b.arrivalPort));
+}
 export function historicalTopPortForCountry(rows: HistoricalPortRow[], countryCode: string): HistoricalPortPair | null {
   const normalizedNames = new Set([norm(countryCode),norm(codeName(countryCode)),norm(aliases[countryCode.toLowerCase()])]);
   return summarizeHistoricalPortPairs(rows).find(pair=>normalizedNames.has(norm(pair.originCountry))) ?? null;
