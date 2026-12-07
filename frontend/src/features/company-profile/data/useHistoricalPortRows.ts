@@ -44,11 +44,17 @@ export function useHistoricalPortRows(companyKey:string|null|undefined,enabled=t
    retry:1,
  });
  const sourceKey=isUuid ? identity.data : slug;
- return useQuery({
+ const portRows=useQuery({
   queryKey:["profile-port-intelligence",sourceKey ?? slug],
   enabled:enabled && Boolean(sourceKey),
   staleTime:5*60*1000,
   queryFn:()=>getPortRows(sourceKey!),
   retry:1,
  });
+ return {
+  ...portRows,
+  isError:identity.isError || portRows.isError,
+  isPending:(isUuid && identity.isPending) || portRows.isPending,
+  isFetching:identity.isFetching || portRows.isFetching,
+ };
 }
