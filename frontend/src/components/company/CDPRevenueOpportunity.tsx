@@ -9,7 +9,8 @@
  * Math lives in `frontend/src/lib/revenueOpportunity.ts`. This file is just
  * the rendering layer + an empty state for companies without enough data.
  */
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Anchor,
   CheckCircle2,
@@ -27,6 +28,7 @@ import {
   formatUsdShort,
   type ConfidenceLevel,
   type RevenueOpportunityInputs,
+  type DrayagePlanningScenario,
   type RevenueOpportunityReport,
   type ServiceLineEstimate,
 } from "@/lib/revenueOpportunity";
@@ -281,10 +283,46 @@ export default function CDPRevenueOpportunity(props: Props) {
   // on source_company_key (the ImportYeti slug). 271 of 279 saved
   // companies already have rollup data; the other 8 get the "Compute
   // now" empty state below.
-  const { rollup: drayageRollupRoutes } = useDrayageRollup(
-    props.sourceCompanyKey ?? null,
+  const { rollup: drayageRollupRoutes, loading: rollupLoading, error: rollupError } =
+    useDrayageRollup(props.sourceCompanyKey ?? null);
+  // Ordinary company profiles may have only country-level BOL destinations.
+  // That makes the BOL-specific recompute RPC return computed=0 forever.
+  // Prefer an independently labeled, READ-ONLY planning scenario instead.
+  const scenarioQuery=useQuery({
+    queryKey:["drayage-opportunity-scenario",props.sourceCompanyKey],
+    enabled:Boolean(props.sourceCompanyKey) && !rollupLoading &&
+      (!drayageRollupRoutes || drayageRollupRoutes.length===0),
+    staleTime:15*60*1000,
+    retry:0,
+    queryFn:async()=>{
+      const {data,error}=await supabase.functions.invoke("drayage-opportunity-scenario",{
+        body:{source_company_key:props.sourceCompanyKey},
+      });
+      if(error)throw error;
+      if(!data?.ok)throw new Error("Drayage scenario endpoint failed");
+      return data as {
+        ok:boolean;
+        available:boolean;
+        reason?:string;
+      } & Partial<DrayagePlanningScenario>;
+    },
+  });
+  const planningScenario=(
+    scenarioQuery.data?.available &&
+    scenarioQuery.data.method==="historical_port_mix_to_company_address"
+      ? scenarioQuery.data as DrayagePlanningScenario
+      : null
   );
-  const [computingDrayage, setComputingDrayage] = useState(false);
+  const missingReason=
+    scenarioQuery.data?.available===false
+      ? scenarioQuery.data.reason || "Missing validated road mileage."
+      : scenarioQuery.isError
+        ? "Drayage planning service unavailable. Retry to recalculate."
+        : scenarioQuery.isFetching
+          ? "Calculating source-backed arrival-port planning scenario…"
+          : rollupError
+            ? "Stored drayage estimates could not be loaded."
+            : null;
 
   const inputs: RevenueOpportunityInputs = useMemo(
     () => ({
@@ -299,32 +337,19 @@ export default function CDPRevenueOpportunity(props: Props) {
       carrierMix: props.carrierMix,
       importerSelfReportedSpend12m: props.importerSelfReportedSpend12m,
       drayageRollupRoutes,
+      drayagePlanningScenario:planningScenario,
+      drayageUnavailableReason:missingReason,
     }),
-    [props, drayageRollupRoutes],
+    [props, drayageRollupRoutes, planningScenario, missingReason],
   );
 
   const report = useMemo(() => buildRevenueOpportunity(inputs), [inputs]);
 
-  async function handleComputeDrayageNow() {
-    if (!props.sourceCompanyKey) return;
-    setComputingDrayage(true);
-    try {
-      const { error } = await supabase.functions.invoke(
-        "pulse-drayage-recompute",
-        { body: { source_company_key: props.sourceCompanyKey } },
-      );
-      if (error) throw error;
-      // Reload to refetch the rollup. Cheap + reliable; the alternative
-      // (re-fire the hook by bumping a dep) would need more plumbing.
-      window.location.reload();
-    } catch (e) {
-      // eslint-disable-next-line no-console
-      console.error("[drayage] compute failed:", e);
-      // eslint-disable-next-line no-alert
-      alert("Drayage compute failed. Try again or contact support.");
-    } finally {
-      setComputingDrayage(false);
-    }
+  function handleComputeDrayageNow(){
+    // No blind page reload and no false success when computed=0.
+    // The guarded Edge Function returns an actual scenario or a reason
+    // why the source/routing evidence is insufficient.
+    void scenarioQuery.refetch();
   }
 
   // Even when no service line has dollar value (e.g. drayage is the
@@ -373,7 +398,7 @@ export default function CDPRevenueOpportunity(props: Props) {
               {formatUsdShort(totalAddressableSpend)}
             </div>
             <div className="text-[12px] text-blue-100 leading-snug max-w-xl">
-              Sum of every service line below. {props.companyName ? `${props.companyName}'s` : "This account's"} entire freight wallet — what you could win if you displaced the whole stack.
+              Sum of priced service lines below. {props.companyName ? `${props.companyName}'s` : "This account's"} modeled addressable freight opportunity, not observed invoices or a firm quote.
             </div>
           </div>
           <div className="grid grid-cols-3 gap-1.5 sm:gap-2 lg:gap-3">
@@ -420,7 +445,7 @@ export default function CDPRevenueOpportunity(props: Props) {
             onComputeNow={
               props.sourceCompanyKey ? handleComputeDrayageNow : undefined
             }
-            computing={computingDrayage}
+            computing={scenarioQuery.isFetching || rollupLoading}
           />
           <ServiceLineCard line={serviceLines.air} shortKey="Air" />
           <ServiceLineCard line={serviceLines.trucking} shortKey="Trucking" />
@@ -457,7 +482,7 @@ export default function CDPRevenueOpportunity(props: Props) {
             <span className="font-semibold text-slate-700">Methodology:</span>{" "}
             Ocean uses lane-matched FBX rates (LCL-bounded TEU split). Customs
             uses per-entry brokerage fees ($150 FCL / $200 LCL). Drayage uses
-            per-route rollup from <code className="text-slate-700">lit_drayage_estimates</code>
+            verified per-BOL routes where available; otherwise a low-confidence historical-port planning scenario (OSRM road miles, EIA diesel, 40FT unit rates). Never treats a historical port as a verified BOL port. Rollups use <code className="text-slate-700">lit_drayage_estimates</code>
             {" "}(PierPASS + chassis + fuel + linehaul per BOL). Air uses
             HS-derived air-likely share with a 5% conversion factor + $2.80/kg
             general cargo rate. Trucking uses 60% of FCL × $1,200 post-port
