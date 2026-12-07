@@ -62,10 +62,7 @@ jobs:
       - name: Smoke test deployed Brave function rejects anonymous requests
         run: |
           set -euo pipefail
-          status="$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' \\
-            --request POST 'https://jkmrfiaefxwgbvftohrb.supabase.co/functions/v1/harvey-public-research' \\
-            --header 'Content-Type: application/json' \\
-            --data '{"question":"test"}')"
+          status="$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' --request POST 'https://jkmrfiaefxwgbvftohrb.supabase.co/functions/v1/harvey-public-research' --header 'Content-Type: application/json' --data '{"question":"test"}')"
           if [ "$status" != "401" ]; then
             echo "Expected 401 from JWT-protected Brave function; got $status"
             exit 1
