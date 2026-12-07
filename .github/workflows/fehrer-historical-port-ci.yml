@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "frontend/src/features/company-profile/**"
+      - "supabase/functions/_shared/fehrer_port_reconciliation*"
       - ".github/workflows/fehrer-historical-port-ci.yml"
 permissions:
   contents: read
@@ -11,6 +12,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Verify exact-BOL port resolution denies unmatched and conflicting identity
+        run: deno test --no-config supabase/functions/_shared/fehrer_port_reconciliation.test.ts
       - uses: actions/setup-node@v4
         with:
           node-version: 22
