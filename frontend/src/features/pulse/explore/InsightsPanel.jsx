@@ -432,6 +432,11 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
           <Sparkles size={16} className="text-blue-600" /> Ask Harvey
         </h3>
         <p className="text-xs text-slate-500 mt-0.5">Your AI analyst — ask about these accounts, or generate &amp; send a report.</p>
+        {!publicResearchEnabled && (
+          <p className="mt-1 text-[11px] text-amber-700" role="status">
+            Public web research is not enabled for this workspace yet. Harvey's existing company research remains available.
+          </p>
+        )}
       </header>
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">

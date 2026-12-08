@@ -16,11 +16,14 @@ on:
       - "supabase/functions/_shared/harvey_source_quality.ts"
       - "supabase/functions/_shared/harvey_source_quality.test.ts"
       - "supabase/functions/_shared/harvey_research_search.ts"
+      - "supabase/functions/_shared/harvey_public_research_limits.ts"
+      - "supabase/functions/_shared/harvey_public_research_limits.test.ts"
       - "supabase/functions/harvey-copilot/index.ts"
       - "supabase/functions/harvey-public-research/**"
       - "frontend/src/api/harveyPublicResearch.ts"
       - "frontend/src/features/pulse/explore/InsightsPanel.jsx"
       - "frontend/src/lib/harvey/evals/**"
+      - "frontend/src/lib/harvey/publicResearchMessaging.test.ts"
       - "scripts/harvey/**"
       - ".github/workflows/harvey-brave-pulse-ci.yml"
   push:
@@ -54,6 +57,16 @@ jobs:
         run: deno test --no-config supabase/functions/_shared/harvey_shipment_gate.test.ts
       - name: Verify source-quality classifications
         run: deno test --no-config supabase/functions/_shared/harvey_source_quality.test.ts
+      - name: Verify public research workspace gate and provider failures
+        run: deno test --no-config supabase/functions/_shared/harvey_public_research_limits.test.ts
+      - name: Smoke test deployed Brave function rejects anonymous requests
+        run: |
+          set -euo pipefail
+          status="$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' --request POST 'https://jkmrfiaefxwgbvftohrb.supabase.co/functions/v1/harvey-public-research' --header 'Content-Type: application/json' --data '{"question":"test"}')"
+          if [ "$status" != "401" ]; then
+            echo "Expected 401 from JWT-protected Brave function; got $status"
+            exit 1
+          fi
       - name: Typecheck Brave research Edge Function
         run: deno check --no-config supabase/functions/harvey-public-research/index.ts
       - name: Typecheck guarded Harvey copilot Edge Function
@@ -66,9 +79,16 @@ jobs:
       - name: Install app dependencies
         working-directory: frontend
         run: npm ci --ignore-scripts
+      - name: Verify secret-free Brave provider/cache acceptance simulation
+        run: node --test scripts/harvey/brave-live-smoke-core.test.mjs
+      - name: Validate protected live Brave smoke runner syntax
+        run: node --check scripts/harvey/smoke-live-brave.mjs
       - name: Verify 1,000-scenario Harvey corpus
         working-directory: frontend
         run: npx vitest run src/lib/harvey/evals/harvey_v3_scenarios.test.ts
+      - name: Verify Harvey research failure messaging
+        working-directory: frontend
+        run: npx vitest run src/lib/harvey/publicResearchMessaging.test.ts
       - name: Verify offline evaluation scorer
         run: node --test scripts/harvey/score-evals.test.mjs
       - name: Build guarded Pulse integration

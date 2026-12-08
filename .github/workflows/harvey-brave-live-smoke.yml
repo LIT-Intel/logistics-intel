@@ -1,0 +1,32 @@
+name: Harvey Brave live authenticated smoke (manual)
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  live-brave-smoke:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.event.label.name == 'run-live-brave-smoke' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    # Configure the 'harvey-research-smoke' environment with a required reviewer.
+    # This job does NOT enable any rollout flags or configure credentials.
+    environment: harvey-research-smoke
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify one signed-in Brave request and repeat cache hit
+        env:
+          LIT_BRAVE_TEST_EMAIL: ${{ secrets.LIT_BRAVE_TEST_EMAIL }}
+          LIT_BRAVE_TEST_PASSWORD: ${{ secrets.LIT_BRAVE_TEST_PASSWORD }}
+          LIT_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.LIT_SUPABASE_PUBLISHABLE_KEY }}
+        run: node scripts/harvey/smoke-live-brave.mjs
