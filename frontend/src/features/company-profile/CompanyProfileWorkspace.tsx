@@ -82,7 +82,7 @@ export function useCompanyProfileWorkspace(
     [dataset, ready, state, actions, historicalPortRows],
   );
 
-  return { historicalPortRows, historicalPortLoading:historicalPortQuery.isPending && historicalPortQuery.isFetching, historicalPortError:historicalPortQuery.isError, airSummary: demoDataset ? null : fetched.airSummary, serviceMix: sourceServiceMix(sourceLoads), dataset, loading, detailsLoading: demoDataset ? false : fetched.detailsLoading, dataError: demoDataset ? false : fetched.dataError, isSnapshotFallback, state, actions, extra, ready, view, lanesView };
+  return { historicalPortRows, historicalPortLoading:historicalPortQuery.isFetching && historicalPortRows.length===0, historicalPortError:historicalPortQuery.isError, airSummary: demoDataset ? null : fetched.airSummary, serviceMix: sourceServiceMix(sourceLoads), dataset, loading, detailsLoading: demoDataset ? false : fetched.detailsLoading, dataError: demoDataset ? false : fetched.dataError, isSnapshotFallback, state, actions, extra, ready, view, lanesView };
 }
 
 export interface CompanyProfileWorkspaceProps {
@@ -250,7 +250,8 @@ export function CompanyProfileWorkspace({
                   </>
                 ) : (
                   <p className="mt-2 text-xs text-slate-600">
-                    No historical port pairs were returned by this lookup. This does not mean the company has no imported shipments.
+                    No historical port pairs were returned yet. New source records may still be processing. This does not mean the company has no imported shipments.
+                    <button type="button" className="ml-2 underline" onClick={() => void queryClient.invalidateQueries({queryKey:["profile-port-intelligence"]})}>Refresh ports</button>
                   </p>
                 )}
               </section>
