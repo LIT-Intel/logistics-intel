@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { rateForYear, type UnifiedShipmentDbRow } from "../normalizeShipments";
-import { assembleDataset, blendedMonth, blendMode, type LaneMonthDbRow, type TsMonthlyDbRow } from "../rollups";
+import { archiveRetryDelay, assembleDataset, blendedMonth, blendMode, type LaneMonthDbRow, type TsMonthlyDbRow } from "../rollups";
 import { computeLanes, computeView } from "../selectors";
 import type { ProfileActions, ProfileState } from "../types";
 
@@ -181,5 +181,20 @@ describe("blend gating", () => {
     const view = computeView(plain, st(0, plain.lastMi), noop);
     expect(view.S.shipments).toBe(4);
     expect(view.provenance).toContain("of");
+  });
+});
+
+describe("archive recovery on first company search", () => {
+  it("retries a successful empty read, stops on actual records, errors or retry limit", () => {
+    expect(archiveRetryDelay({status:"success",data:[],dataUpdateCount:1})).toBe(3000);
+    expect(archiveRetryDelay({status:"success",data:TS,dataUpdateCount:2})).toBe(false);
+    expect(archiveRetryDelay({status:"error",data:[],dataUpdateCount:2})).toBe(false);
+    expect(archiveRetryDelay({status:"success",data:[],dataUpdateCount:12})).toBe(false);
+  });
+  it("recovers from an initially empty archive even without monthly lane rows", () => {
+    expect(assembleDataset({bolRows:[],tsRows:[],laneRows:[]},null,NOW)).toBeNull();
+    const recovered=assembleDataset({bolRows:BOLS,tsRows:TS,laneRows:[]},null,NOW)!;
+    expect(recovered.rows.length).toBe(4);
+    expect(recovered.rollup?.totalShipments).toBe(TS.length*5);
   });
 });
