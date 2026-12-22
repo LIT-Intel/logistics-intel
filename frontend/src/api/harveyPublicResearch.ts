@@ -28,14 +28,26 @@ export async function researchPublicWeb(question:string):Promise<HarveyPublicRes
   return data as HarveyPublicResearch;
 }
 
-/** Read-only general Harvey research: source-backed historical directory
- * or interpretation-only plan if no verified execution tool exists. */
-export async function interpretHarveyQuestion(question:string, previousQuestion?:string):Promise<string> {
+export type HarveySearchResult = {
+  ok:boolean; mode?:string; effective_question?:string; returned?:number;
+  truncated?:boolean; clarification?:string; rows?:Record<string,unknown>[];
+  summary?:{title?:string;explanation?:string;caveats?:string[]};
+  evidence?:{dataset?:string;quality_status?:string;reporting_window?:unknown};
+  suggestions?:string[];
+};
+export async function searchHarvey(question:string, previousQuestion?:string):Promise<HarveySearchResult> {
   const history=previousQuestion?[{role:"user",content:previousQuestion.slice(0,500)}]:[];
   const {data,error}=await supabase.functions.invoke("harvey-copilot",{
     body:{action:"research_search",question:question.trim(),history},
   });
   if(error || !data)throw new Error("Harvey research is currently unavailable.");
+  return data as HarveySearchResult;
+}
+
+/** Read-only general Harvey research: source-backed historical directory
+ * or interpretation-only plan if no verified execution tool exists. */
+export async function interpretHarveyQuestion(question:string, previousQuestion?:string):Promise<string> {
+  const data=await searchHarvey(question,previousQuestion);
   if(!data.ok) return data.clarification || "I can interpret that request, but a verified data tool is not available yet.";
   const portLines=data.mode==="historical_company_port_lanes" && Array.isArray(data.rows)
     ? data.rows.slice(0,20).map((r:Record<string,unknown>,i:number)=>
