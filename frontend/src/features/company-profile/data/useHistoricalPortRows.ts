@@ -47,7 +47,13 @@ export function useHistoricalPortRows(companyKey:string|null|undefined,enabled=t
  const portRows=useQuery({
   queryKey:["profile-port-intelligence",sourceKey ?? slug],
   enabled:enabled && Boolean(sourceKey),
-  staleTime:5*60*1000,
+  // A company snapshot can be materialized after this query first returns.
+  // Never cache an empty result as fresh for five minutes during a live search.
+  staleTime:query=>query.state.data?.rows.length ? 5*60*1000 : 0,
+  refetchOnMount:query=>query.state.data?.rows.length===0 ? "always" : true,
+  // Bounded retry of the DB read only; never triggers a paid provider request.
+  refetchInterval:query=>query.state.status==="success" &&
+    query.state.data?.rows.length===0 && query.state.dataUpdateCount<6 ? 3000 : false,
   queryFn:()=>getPortRows(sourceKey!),
   retry:1,
  });
