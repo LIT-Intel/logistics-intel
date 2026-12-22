@@ -18,6 +18,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import type { RecentBolInput, UnifiedShipmentDbRow } from "./normalizeShipments";
 import {
   assembleDataset,
+  archiveRetryDelay,
   type ArchiveBundle,
   type LaneMonthDbRow,
   type TsMonthlyDbRow,
@@ -35,7 +36,7 @@ const BOL_COLS =
 export const toArchiveSlug = (companyKey: string | null | undefined): string | null => {
   const k = (companyKey ?? "").trim();
   if (!k) return null;
-  return k.replace(/^\/?company\//i, "");
+  return k.replace(/^\/?company\//i, "").trim().toLowerCase() || null;
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -63,7 +64,11 @@ export function useCompanyArchiveBundle(companyKey: string | null | undefined) {
   const enabled = Boolean(archiveKey && user?.id);
   // Monthly totals paint independently of the larger document/lane archives.
   const bols = useQuery({
-    queryKey:[...scope,"bols"], enabled, staleTime:FIVE_MIN,
+    queryKey:[...scope,"bols"], enabled,
+    staleTime:query=>query.state.data?.length ? FIVE_MIN : 0,
+    refetchOnMount:query=>query.state.data?.length===0 ? "always" : true,
+    refetchInterval:query=>archiveRetryDelay(query.state),
+    retry:1,
     queryFn:()=>readAllRows<UnifiedShipmentDbRow>((from, to) => supabase
           .from("lit_unified_shipments")
           .select(BOL_COLS)
@@ -73,7 +78,11 @@ export function useCompanyArchiveBundle(companyKey: string | null | undefined) {
           .range(from, to) as any),
   });
   const ts = useQuery({
-    queryKey:[...scope,"monthly"], enabled, staleTime:FIVE_MIN,
+    queryKey:[...scope,"monthly"], enabled,
+    staleTime:query=>query.state.data?.length ? FIVE_MIN : 0,
+    refetchOnMount:query=>query.state.data?.length===0 ? "always" : true,
+    refetchInterval:query=>archiveRetryDelay(query.state),
+    retry:1,
     queryFn:()=>readAllRows<TsMonthlyDbRow>((from, to) => supabase
           .from("lit_company_time_series_monthly")
           .select("year,month,shipments,teu")
@@ -83,7 +92,11 @@ export function useCompanyArchiveBundle(companyKey: string | null | undefined) {
           .range(from, to) as any),
   });
   const lanes = useQuery({
-    queryKey:[...scope,"lanes"], enabled, staleTime:FIVE_MIN,
+    queryKey:[...scope,"lanes"], enabled,
+    staleTime:query=>query.state.data?.length ? FIVE_MIN : 0,
+    refetchOnMount:query=>query.state.data?.length===0 ? "always" : true,
+    refetchInterval:query=>archiveRetryDelay(query.state),
+    retry:1,
     queryFn:()=>readAllRows<LaneMonthDbRow>((from, to) => supabase
           .from("lit_company_lane_months")
           .select("origin_country,dest_country,month,shipments,teu")

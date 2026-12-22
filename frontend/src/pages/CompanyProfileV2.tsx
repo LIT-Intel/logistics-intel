@@ -948,6 +948,10 @@ function ProfilePanel({ rawId }: { rawId: string }) {
       setLoading(false);
       setRefreshing(true);
     } else {
+      // Changing companies must not reuse the previous company’s snapshot/BOLs.
+      setProfile(null);
+      setRouteKpis(null);
+      setSnapshotUpdatedAt(null);
       setLoading(false);
       setRefreshing(false);
     }
@@ -982,7 +986,6 @@ function ProfilePanel({ rawId }: { rawId: string }) {
       }
       if (cancelled) return;
 
-      const snapshotMissingInitially = !cached.snapshotUpdatedAt;
       // Paint an existing snapshot immediately. Do not hold all profile UI
       // hostage to a refresh or a background ImportYeti provider request.
       if (cached.profile && !cancelled) {
@@ -1051,7 +1054,7 @@ function ProfilePanel({ rawId }: { rawId: string }) {
             );
           }
           if (cancelled) return;
-          try { cached = await getSavedCompanyShellOnly(companyId); } catch { /* poll below */ }
+          try { cached = await getSavedCompanyShellOnly(routeOrStoredId || companyId); } catch { /* poll below */ }
           // The snapshot write behind getIyCompanyProfile is eventually
           // consistent — usually seconds, but under IY latency or retries it
           // can run past 20s, and a poll that expires first strands the page
@@ -1065,7 +1068,7 @@ function ProfilePanel({ rawId }: { rawId: string }) {
             await new Promise((r) => setTimeout(r, i < 10 ? 2000 : 5000));
             if (cancelled) return;
             try {
-              cached = await getSavedCompanyShellOnly(companyId);
+              cached = await getSavedCompanyShellOnly(routeOrStoredId || companyId);
             } catch {
               /* transient — keep polling */
             }
@@ -1084,8 +1087,10 @@ function ProfilePanel({ rawId }: { rawId: string }) {
         // ImportYeti snapshot was still being generated. Invalidate that
         // archive once the real snapshot lands; otherwise its five-minute
         // React Query staleTime requires a hard reload to repaint the chart.
-        if (snapshotMissingInitially && cached.snapshotUpdatedAt) {
+        if (cached.snapshotUpdatedAt) {
           void queryClient.invalidateQueries({ queryKey: ["company-shipments-v2"] });
+          void queryClient.invalidateQueries({ queryKey: ["profile-port-identity"] });
+          void queryClient.invalidateQueries({ queryKey: ["profile-port-intelligence"] });
         }
       } else if (!seedProfile) {
         // No snapshot AND no seed → honest empty. When a seed painted the
@@ -2355,6 +2360,8 @@ function ProfilePanel({ rawId }: { rawId: string }) {
           );
         }
 
+        void queryClient.invalidateQueries({ queryKey: ["company-shipments-v2"] });
+        void queryClient.invalidateQueries({ queryKey: ["profile-port-intelligence"] });
         showShareToast("Intelligence refreshed", "success");
       }
     } catch (err: any) {
