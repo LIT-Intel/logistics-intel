@@ -40,7 +40,17 @@ export async function searchHarvey(question:string, previousQuestion?:string):Pr
   const {data,error}=await supabase.functions.invoke("harvey-copilot",{
     body:{action:"research_search",question:question.trim(),history},
   });
-  if(error || !data)throw new Error("Harvey research is currently unavailable.");
+  if(error || !data) {
+    // Edge Functions return a non-2xx status for an unsupported predicate.
+    // Preserve the user-facing clarification, but never expose raw server errors.
+    const response=error?.context;
+    if(response instanceof Response && response.status===422) {
+      const body=await response.json().catch(()=>null);
+      if(body && body.ok===false && typeof body.clarification==="string")
+        return {ok:false,clarification:body.clarification};
+    }
+    throw new Error("Harvey research is currently unavailable.");
+  }
   return data as HarveySearchResult;
 }
 
