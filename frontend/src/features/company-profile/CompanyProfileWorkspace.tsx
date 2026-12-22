@@ -131,10 +131,51 @@ export function CompanyProfileWorkspace({
   const { dataset, loading, state, actions, extra, view, lanesView } = workspace;
   const queryClient = useQueryClient();
   const [mapExpanded, setMapExpanded] = useState(false);
+  const historicalPortPanel = (
+    <section aria-label="Historical U.S. port evidence" className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-sm font-semibold text-slate-900">Historically recorded arrival ports</h3>
+        <span className="text-[11px] text-slate-500">All-time company-level source · Not attributed to selected BOLs</span>
+      </div>
+      {workspace.historicalPortError ? (
+        <p className="mt-2 text-xs text-amber-700" role="alert">
+          Historical port records could not be loaded. This is a data-access error, not proof that no port activity exists.
+          <button type="button" className="ml-2 underline" onClick={() => void queryClient.invalidateQueries({queryKey:["profile-port-intelligence"]})}>Retry</button>
+        </p>
+      ) : workspace.historicalPortLoading ? (
+        <p className="mt-2 text-xs text-slate-500" role="status">Loading historical port evidence…</p>
+      ) : workspace.historicalPortRows.length ? (
+        <>
+          <p className="mt-1 text-xs text-slate-600">
+            ImportYeti source-reported destinations from {workspace.historicalPortRows.length.toLocaleString()} historical port-pair records. Counts are historical, not totals for the selected date range.
+          </p>
+          <div className="mt-3 grid gap-2 md:grid-cols-2">
+            {summarizeHistoricalArrivalPorts(workspace.historicalPortRows).slice(0,8).map(port => (
+              <div key={port.originCountry+"|"+port.arrivalPort} className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Reported U.S. arrival port · ImportYeti</p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">{port.arrivalPort}</p>
+                <p className="mt-1 text-xs text-slate-700">{port.originCountry} → {port.arrivalPort}</p>
+                <p className="mt-1 text-[11px] text-slate-600">{port.historicalShipments.toLocaleString()} historical shipments · Origins: {port.originPorts.join(", ")}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-[11px] text-amber-800">
+            Source-reported port name, not an independently verified port code. These historical records do not identify the arrival port for an individual BOL in the selected period.
+          </p>
+        </>
+      ) : (
+        <p className="mt-2 text-xs text-slate-600">
+          No historical port pairs were returned yet. New source records may still be processing. This does not mean the company has no imported shipments.
+          <button type="button" className="ml-2 underline" onClick={() => void queryClient.invalidateQueries({queryKey:["profile-port-intelligence"]})}>Refresh ports</button>
+        </p>
+      )}
+    </section>
+  );
 
   if ((loading && !dataset) || (dataset && !view)) {
     return (
       <div className="flex flex-col gap-4 py-2" aria-busy>
+        {workspace.historicalPortRows.length > 0 && historicalPortPanel}
         {[72, 200, 320].map((h, i) => (
           <div
             key={i}
@@ -148,24 +189,29 @@ export function CompanyProfileWorkspace({
 
   if (!dataset || !view) {
     return (
+      <div className="flex flex-col gap-4">
+        {tab === "overview" && overviewTopSlot}
+        {tab === "lanes" && lanesTopSlot}
+        {historicalPortPanel}
       <Card className="mx-auto my-10 max-w-xl p-8 text-center" role="status">
         <div className="text-[16px] font-semibold text-[#0F172A]" style={{ fontFamily: FONT_DISPLAY }}>
-          {workspace.dataError ? "Shipment history could not be loaded" : "No shipment history available yet"}
+          {workspace.dataError ? "Shipment history could not be loaded" : "Dated shipment history is not ready"}
         </div>
         <p className="mt-2 text-[13px] leading-relaxed text-[#64748b]" style={{ fontFamily: FONT_BODY }}>
           {workspace.dataError
             ? `We couldn't retrieve the stored shipment history for ${companyName}. You can retry without leaving this page.`
-            : `We have not yet received usable monthly shipment history for ${companyName}. You can retry the archive lookup.`}
+            : `The dated shipment lookup for ${companyName} has not returned usable records yet. Historical port evidence above is independent. The archive will retry automatically.`}
         </p>
         <button
           type="button"
-          onClick={() => void queryClient.invalidateQueries({ queryKey: ["company-shipments-v2"] })}
+          onClick={() => { void queryClient.invalidateQueries({ queryKey: ["company-shipments-v2"] }); void queryClient.invalidateQueries({queryKey:["profile-port-identity"]}); void queryClient.invalidateQueries({queryKey:["profile-port-intelligence"]}); }}
           className="mt-5 h-[38px] rounded-[10px] bg-[#0F172A] px-5 text-[13px] font-semibold text-white hover:bg-[#1e293b]"
           style={{ fontFamily: FONT_BODY }}
         >
           Retry shipment history
         </button>
       </Card>
+      </div>
     );
   }
 
@@ -217,44 +263,7 @@ export function CompanyProfileWorkspace({
           {tab === "lanes" && lanesView && (
             <>
               {lanesTopSlot}
-              <section aria-label="Historical U.S. port evidence" className="rounded-xl border border-slate-200 bg-white p-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-slate-900">Historically recorded arrival ports</h3>
-                  <span className="text-[11px] text-slate-500">All-time company-level source · Not attributed to selected BOLs</span>
-                </div>
-                {workspace.historicalPortError ? (
-                  <p className="mt-2 text-xs text-amber-700" role="alert">
-                    Historical port records could not be loaded. This is a data-access error, not proof that no port activity exists.
-                    <button type="button" className="ml-2 underline" onClick={() => void queryClient.invalidateQueries({queryKey:["profile-port-intelligence"]})}>Retry</button>
-                  </p>
-                ) : workspace.historicalPortLoading ? (
-                  <p className="mt-2 text-xs text-slate-500" role="status">Loading historical port evidence…</p>
-                ) : workspace.historicalPortRows.length ? (
-                  <>
-                    <p className="mt-1 text-xs text-slate-600">
-                      ImportYeti source-reported destinations from {workspace.historicalPortRows.length.toLocaleString()} historical port-pair records. Counts are historical, not totals for the selected date range.
-                    </p>
-                    <div className="mt-3 grid gap-2 md:grid-cols-2">
-                      {summarizeHistoricalArrivalPorts(workspace.historicalPortRows).slice(0,8).map(port => (
-                        <div key={port.originCountry+"|"+port.arrivalPort} className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Reported U.S. arrival port · ImportYeti</p>
-                          <p className="mt-1 text-sm font-semibold text-slate-900">{port.arrivalPort}</p>
-                          <p className="mt-1 text-xs text-slate-700">{port.originCountry} → {port.arrivalPort}</p>
-                          <p className="mt-1 text-[11px] text-slate-600">{port.historicalShipments.toLocaleString()} historical shipments · Origins: {port.originPorts.join(", ")}</p>
-                        </div>
-                      ))}
-                    </div>
-                    <p className="mt-3 text-[11px] text-amber-800">
-                      Source-reported port name, not an independently verified port code. These historical records do not identify the arrival port for an individual BOL in the selected period.
-                    </p>
-                  </>
-                ) : (
-                  <p className="mt-2 text-xs text-slate-600">
-                    No historical port pairs were returned yet. New source records may still be processing. This does not mean the company has no imported shipments.
-                    <button type="button" className="ml-2 underline" onClick={() => void queryClient.invalidateQueries({queryKey:["profile-port-intelligence"]})}>Refresh ports</button>
-                  </p>
-                )}
-              </section>
+              {historicalPortPanel}
               <TradeLanesTab view={view} lanesView={lanesView} />
               {lanesExtras}
             </>
