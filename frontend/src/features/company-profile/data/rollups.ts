@@ -242,3 +242,10 @@ export function lastRollupActivityMi(ds: ShipmentDataset, maxMi: number): number
   }
   return best;
 }
+
+
+// A successful empty DB read can race with snapshot ingestion. Recheck only
+// the local archive (not the provider), with a bounded number of attempts.
+export function archiveRetryDelay(state: { status: string; data?: readonly unknown[]; dataUpdateCount: number }): number | false {
+  return state.status === "success" && state.data?.length === 0 && state.dataUpdateCount < 12 ? 3000 : false;
+}
