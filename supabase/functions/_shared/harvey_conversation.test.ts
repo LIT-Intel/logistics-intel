@@ -24,3 +24,8 @@ Deno.test("Harvey refuses unsupported filters instead of silently dropping them"
  assert(!resolveScopedQuestion("Only 10","Find companies with current DSV shipments"),"prior unsupported criteria");
  assert(!resolveScopedQuestion("What about Texas?"),"missing prior");
 });
+Deno.test("Harvey nationwide provider search can be narrowed",()=>{
+ const first=resolveScopedQuestion("Find 25 companies using DSV");
+ assert(first?.scope.state===null && first.scope.provider==="DSV","nationwide");
+ assert(resolveScopedQuestion("Only Georgia",first?.question)?.scope.state==="Georgia","narrow state");
+});
