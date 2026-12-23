@@ -2,6 +2,9 @@ name: Harvey Brave Pulse guarded integration
 on:
   pull_request:
     paths:
+      - "supabase/functions/_shared/harvey_advanced_research*"
+      - "supabase/functions/_shared/harvey_conversation*"
+      - "frontend/src/pages/HarveySearch.jsx"
       - "supabase/functions/_shared/harvey_brave_sources*"
       - "supabase/functions/_shared/harvey_intent_planner.ts"
       - "supabase/functions/_shared/harvey_intent_planner.test.ts"
@@ -54,6 +57,8 @@ jobs:
         run: deno test --no-config supabase/functions/_shared/harvey_shipment_gate.test.ts
       - name: Verify source-quality classifications
         run: deno test --no-config supabase/functions/_shared/harvey_source_quality.test.ts
+      - name: Verify conversational scope and advanced research
+        run: deno test --no-config supabase/functions/_shared/harvey_conversation.test.ts supabase/functions/_shared/harvey_advanced_research.test.ts
       - name: Typecheck Brave research Edge Function
         run: deno check --no-config supabase/functions/harvey-public-research/index.ts
       - name: Typecheck guarded Harvey copilot Edge Function
