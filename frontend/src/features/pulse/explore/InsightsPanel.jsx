@@ -372,6 +372,8 @@ const RESEARCH_SUGGESTIONS = [
 function ResearchResult({ result }) {
   const rows = Array.isArray(result.rows) ? result.rows : [];
   const lane = result.mode === 'historical_company_port_lanes';
+  const market = result.mode === 'historical_lane_market';
+  const dated = result.mode === 'dated_bol_evidence';
   if (!result.ok) return <p>{result.clarification || 'This search could not be completed. Please refine your question.'}</p>;
   return <div className="space-y-3">
     <div>
@@ -386,6 +388,11 @@ function ResearchResult({ result }) {
           <p className="font-medium">{String(r.exit_port || 'Unknown origin')} → {String(r.entry_port || 'Unknown arrival')}</p>
           <p className="text-xs text-slate-600">{r.historical_recorded_shipments == null ? 'Count unavailable' : Number(r.historical_recorded_shipments).toLocaleString() + ' recorded historical shipments'}</p>
           <p className="text-xs text-slate-500">{r.entry_port_quality === 'verified_registry_code' ? 'Registry-verified arrival port' : 'Arrival code not registry-verified'}</p>
+        </> : market ? <>
+          <p className="font-medium break-all">{String(r.source_company_key || 'Source company key unavailable')}</p>
+          <p className="text-xs text-slate-600">{String(r.exit_port_country)} → {String(r.entry_port_code)} · {Number(r.historical_recorded_shipments).toLocaleString()} historical recorded shipments</p>
+        </> : dated ? <>
+          <p className="font-medium">{String(r.bol_number || r.source_record_id || 'Source BOL')}</p><p className="text-xs text-slate-600">{String(r.bol_date || 'Date unavailable')} · {String(r.origin_port || 'Unknown origin')} → {String(r.destination_port || 'Unknown arrival')}</p>
         </> : <>
           <p className="font-medium">{String(r.company_name || 'Unnamed company')}</p>
           <p className="text-xs text-slate-600">{[r.city, r.state, r.industry || r.vertical].filter(Boolean).map(String).join(' · ') || 'Directory details unavailable'}</p>
