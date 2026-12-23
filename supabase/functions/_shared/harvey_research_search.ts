@@ -1,3 +1,4 @@
+import { parseIndustrySearch, executeIndustrySearch } from "./harvey_industry_search.ts";
 import { executeAdvancedResearch } from "./harvey_advanced_research.ts";
 import { planForwarderLookup } from "./harvey_forwarder_plan.ts";
 import { resolveScopedQuestion, looksLikeRefinement } from "./harvey_conversation.ts";
@@ -39,6 +40,8 @@ export async function executeHarveyResearchSearch(
   }
   const advanced=await executeAdvancedResearch(userClient,question,authorizeHistoricalPorts);
   if(advanced)return advanced;
+  const industry=parseIndustrySearch(question,previousQuestion);
+  if(industry)return executeIndustrySearch(userClient,industry);
   const scoped = resolveScopedQuestion(question, previousQuestion);
   if (scoped?.directory) {
     const result = await executeDirectoryCompanySearch(userClient,scoped.directory);
