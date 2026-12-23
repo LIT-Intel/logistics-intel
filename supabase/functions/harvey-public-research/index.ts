@@ -31,8 +31,15 @@ Deno.serve(async(req:Request)=>{
   const question=researchQuery((input as {question?:unknown}|null)?.question);
   if(!question)return json({ok:false,error:"invalid_question"},400);
 
+  // The browser is not an authorization boundary. Require the existing
+  // plan entitlement and persistent rate check before any paid request.
+  const ent=await auth.admin.rpc("get_entitlements",{p_org_id:member.org_id,p_user_id:auth.user.id});
+  if(ent.error||ent.data?.features?.pulse_ai!==true)
+    return json({ok:false,error:"public_research_not_entitled"},403);
   const apiKey=Deno.env.get("LIT_SEARCH_API");
   if(!apiKey)return json({ok:false,error:"research_provider_unavailable"},503);
+  const rate=await auth.admin.rpc("check_rate_limit",{p_user_id:auth.user.id,p_endpoint:"harvey-public-research",p_max_requests:10,p_window_minutes:60});
+  if(rate.error||rate.data!==true)return json({ok:false,error:"public_research_rate_limited"},429);
   const params=new URLSearchParams({q:question,count:"6",search_lang:"en",country:"us"});
   let response:Response;
   try{
