@@ -20,7 +20,7 @@
 import { useMemo, useState, useRef, useEffect } from 'react';
 import { Sparkles, Send, FileDown, Mail, Loader2 } from 'lucide-react';
 import { reasonOverExplore } from '@/api/pulse';
-import { researchPublicWeb, interpretHarveyQuestion } from '@/api/harveyPublicResearch';
+import { researchPublicWeb, searchHarvey } from '@/api/harveyPublicResearch';
 import { generatePulseReportPdf } from './pulseReportPdf';
 import { emailPulseReport } from '@/api/pulse-report-email';
 import { toast } from 'sonner';
@@ -364,6 +364,51 @@ const SUGGESTIONS = [
   'Draft an outreach angle for the top 5 highest-scoring accounts',
 ];
 
+const RESEARCH_SUGGESTIONS = [
+  'Find 25 companies in Georgia',
+  'Find 25 companies in Texas using Expeditors',
+  'Find 25 Georgia companies using DSV; exclude freight forwarders',
+];
+function ResearchResult({ result }) {
+  const rows = Array.isArray(result.rows) ? result.rows : [];
+  const lane = result.mode === 'historical_company_port_lanes';
+  const market = result.mode === 'historical_lane_market';
+  const dated = result.mode === 'dated_bol_evidence';
+  if (!result.ok) return <p>{result.clarification || 'This search could not be completed. Please refine your question.'}</p>;
+  return <div className="space-y-3">
+    <div>
+      <h4 className="font-semibold text-slate-900">{result.summary?.title || 'Research result'}</h4>
+      <p className="mt-1">{result.summary?.explanation}</p>
+      {result.mode === 'planning_only' ? <p className="mt-1 text-xs text-amber-700">Interpretation only · no data searched</p> :
+        <p className="mt-1 text-xs text-slate-500">{rows.length} returned{result.truncated ? ' · partial page' : ''} · not a total-market count</p>}
+    </div>
+    {rows.length > 0 && <div className="rounded-md border border-slate-200 divide-y divide-slate-100 max-h-96 overflow-y-auto">
+      {rows.map((r, i) => <div key={String(r.id || r.exit_port || '') + '-' + i} className="p-2.5">
+        {lane ? <>
+          <p className="font-medium">{String(r.exit_port || 'Unknown origin')} → {String(r.entry_port || 'Unknown arrival')}</p>
+          <p className="text-xs text-slate-600">{r.historical_recorded_shipments == null ? 'Count unavailable' : Number(r.historical_recorded_shipments).toLocaleString() + ' recorded historical shipments'}</p>
+          <p className="text-xs text-slate-500">{r.entry_port_quality === 'verified_registry_code' ? 'Registry-verified arrival port' : 'Arrival code not registry-verified'}</p>
+        </> : market ? <>
+          <p className="font-medium break-all">{String(r.source_company_key || 'Source company key unavailable')}</p>
+          <p className="text-xs text-slate-600">{String(r.exit_port_country)} → {String(r.entry_port_code)} · {Number(r.historical_recorded_shipments).toLocaleString()} historical recorded shipments</p>
+        </> : dated ? <>
+          <p className="font-medium">{String(r.bol_number || r.source_record_id || 'Source BOL')}</p><p className="text-xs text-slate-600">{String(r.bol_date || 'Date unavailable')} · {String(r.origin_port || 'Unknown origin')} → {String(r.destination_port || 'Unknown arrival')}</p>
+        </> : <>
+          <p className="font-medium">{String(r.company_name || 'Unnamed company')}</p>
+          <p className="text-xs text-slate-600">{[r.city, r.state, r.industry || r.vertical].filter(Boolean).map(String).join(' · ') || 'Directory details unavailable'}</p>
+          {typeof r.website === 'string' && r.website.startsWith('https://') && <a href={r.website} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-700 underline">Company website</a>}
+          {r.source && <p className="text-xs text-slate-500">Source: {String(r.source)}</p>}
+        </>}
+      </div>)}
+    </div>}
+    {result.evidence?.dataset && <p className="text-xs text-slate-500">LIT dataset: {result.evidence.dataset}</p>}
+    {!!result.summary?.caveats?.length && <details className="text-xs text-slate-600"><summary className="cursor-pointer font-medium">Data coverage and limitations</summary>
+      <ul className="mt-1 list-disc pl-4 space-y-1">{result.summary.caveats.map((c,i)=><li key={i}>{c}</li>)}</ul>
+    </details>}
+    {!!result.suggestions?.length && <div className="text-xs text-slate-600"><p className="font-medium">Next steps</p><ul className="list-disc pl-4">{result.suggestions.map((c,i)=><li key={i}>{c}</li>)}</ul></div>}
+  </div>;
+}
+
 export default function InsightsPanel({ rows, insights, filters, requireCoach, requirePdf }) {
   const [thread, setThread] = useState([]); // [{id, question, answer, loading}]
   const nextTurnId = useRef(0);
@@ -371,6 +416,9 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
   const [researching, setResearching] = useState(null);
   const publicResearchEnabled = import.meta.env.VITE_HARVEY_BRAVE_RESEARCH === 'true';
   const generalResearchEnabled = import.meta.env.VITE_HARVEY_GENERAL_RESEARCH === 'true';
+  const [mode, setMode] = useState('research');
+  const isResearch = generalResearchEnabled && (mode === 'research' || !rows.length);
+  const busy = thread.some(t => t.loading);
   const scrollRef = useRef(null);
 
   const summary = useMemo(() => {
@@ -389,24 +437,28 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
 
   async function ask(text) {
     const question = (text ?? '').trim();
-    if (!question || (!rows.length && !generalResearchEnabled)) return;
+    if (!question || busy || (!rows.length && !generalResearchEnabled)) return;
     // Trial-preview gating — surface upgrade modal before hitting the
     // server. Server-side `pulse_ai` gate is the real boundary.
     if (requireCoach && !requireCoach()) return;
     setInput('');
     const turnId = ++nextTurnId.current;
-    const history = thread.filter((t) => !t.loading && t.answer).slice(-6)
+    const previousResearch = [...thread].reverse().find(t => t.mode === 'research');
+    const history = thread.filter((t) => t.mode === 'map' && !t.loading && t.answer).slice(-6)
       .map((t) => ({ question: t.question, answer: t.answer }));
-    setThread((prev) => [...prev, { id: turnId, question, answer: '', loading: true }]);
+    setThread((prev) => [...prev, { id: turnId, question, answer: '', loading: true, mode: isResearch ? 'research' : 'map' }]);
     // Build a STRUCTURED snapshot (aggregates over all rows + a capped,
     // opportunity-sorted sample). No prose blurb concatenated into the
     // question — that's what contaminated the server parser before.
     const { totals, sampleRows } = buildExploreSnapshot({ rows, insights, filters, question });
     try {
-      const answer = rows.length
-        ? (await reasonOverExplore({question, filters: filters ?? {}, totals, sampleRows, history}))?.answer_md || "No answer returned."
-        : await interpretHarveyQuestion(question,history.findLast?.(t=>t.question)?.question);
-      setThread((prev) => prev.map((t) => t.id === turnId ? { ...t, answer, loading: false } : t));
+      if (isResearch) {
+        const result = await searchHarvey(question, previousResearch?.researchResult?.effective_question);
+        setThread(prev => prev.map(t => t.id === turnId ? {...t, researchResult:result, loading:false} : t));
+      } else {
+        const answer = (await reasonOverExplore({question, filters: filters ?? {}, totals, sampleRows, history}))?.answer_md || "No answer returned.";
+        setThread(prev => prev.map(t => t.id === turnId ? {...t, answer, loading:false} : t));
+      }
     } catch (err) {
       setThread((prev) => prev.map((t) => t.id === turnId ? { ...t, answer: `Error: ${err?.message ?? 'coach failed'}`, loading: false } : t));
     }
@@ -431,11 +483,15 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
         <h3 className="font-semibold text-slate-900 inline-flex items-center gap-2">
           <Sparkles size={16} className="text-blue-600" /> Ask Harvey
         </h3>
-        <p className="text-xs text-slate-500 mt-0.5">Your AI analyst — ask about these accounts, or generate &amp; send a report.</p>
+        <p className="text-xs text-slate-500 mt-0.5">{isResearch ? 'Search LIT company and freight intelligence using natural language.' : 'Analyze the accounts currently shown on your map.'}</p>
+        {generalResearchEnabled && <div className="mt-3 flex gap-1 rounded-md bg-slate-100 p-1" aria-label="Harvey search mode">
+          <button type="button" onClick={()=>setMode('research')} aria-pressed={isResearch} className={'flex-1 rounded px-2 py-1.5 text-xs font-medium '+(isResearch?'bg-white text-cyan-800 shadow-sm':'text-slate-600')}>Search LIT</button>
+          <button type="button" onClick={()=>setMode('map')} aria-pressed={!isResearch} disabled={!rows.length} className={'flex-1 rounded px-2 py-1.5 text-xs font-medium disabled:opacity-40 '+(!isResearch?'bg-white text-cyan-800 shadow-sm':'text-slate-600')}>Analyze map</button>
+        </div>}
       </header>
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
-        {summary && (
+        {summary && !isResearch && (
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-[12px] text-slate-700 leading-snug">
             <strong>{summary.total.toLocaleString()}</strong> accounts ·{' '}
             <strong>{summary.totalRev > 0 ? fmtMoneyM(summary.totalRev) : 'Revenue unavailable'}</strong> ·{' '}
@@ -445,11 +501,11 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
           </div>
         )}
 
-        {!thread.length && rows.length > 0 && (
+        {!thread.length && (rows.length > 0 || isResearch) && (
           <div className="space-y-2">
             <p className="text-[12px] text-slate-500">Try one of these:</p>
             <div className="flex flex-col gap-1.5">
-              {SUGGESTIONS.map((s) => (
+              {(isResearch ? RESEARCH_SUGGESTIONS : SUGGESTIONS).map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -463,7 +519,7 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
           </div>
         )}
 
-        {!rows.length && (
+        {!rows.length && !generalResearchEnabled && !thread.length && (
           <div className="grid place-items-center h-full text-slate-400 text-sm p-6 text-center">
             <div>
               <Sparkles size={24} className="mx-auto mb-2 text-slate-300" />
@@ -482,7 +538,7 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
                 <span className="inline-flex items-center gap-2 text-slate-500"><Loader2 size={14} className="animate-spin" /> Thinking…</span>
               ) : (
                 <>
-                  {renderMarkdown(entry.answer)}
+                  {entry.researchResult ? <ResearchResult result={entry.researchResult} /> : renderMarkdown(entry.answer)}
                   {publicResearchEnabled && (
                     <button type="button" onClick={()=>researchTurn(entry)}
                       disabled={researching!==null || !entry.question}
@@ -508,7 +564,7 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
                       <p className="mt-2 text-[11px] text-amber-700">Web mentions are not verified shipment data. Confirm freight metrics against LIT source records.</p>
                     </div>
                   )}
-                  <ReportActions entry={entry} rows={rows} filters={filters} summary={summary} requirePdf={requirePdf} />
+                  {entry.mode === "map" && <ReportActions entry={entry} rows={rows} filters={filters} summary={summary} requirePdf={requirePdf} />}
                 </>
               )}
             </div>
@@ -523,7 +579,7 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
         <div className="flex gap-1.5">
           <input
             type="text"
-            placeholder="Ask about this data, or request a report…"
+            placeholder={isResearch ? "Find companies or refine your search…" : "Ask about this map or request a report…"}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={!rows.length && !generalResearchEnabled}
@@ -531,7 +587,7 @@ export default function InsightsPanel({ rows, insights, filters, requireCoach, r
           />
           <button
             type="submit"
-            disabled={!input.trim() || (!rows.length && !generalResearchEnabled)}
+            disabled={busy || !input.trim() || (!rows.length && !generalResearchEnabled)}
             className="inline-flex items-center justify-center rounded bg-cyan-600 text-white px-3 py-1.5 hover:bg-cyan-700 disabled:opacity-50"
             aria-label="Send"
           >

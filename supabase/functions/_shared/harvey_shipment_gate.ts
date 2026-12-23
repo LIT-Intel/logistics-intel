@@ -11,6 +11,7 @@ const DENIED: HarveyShipmentGate = {activeOrg:false,entitled:false,featureEnable
 
 export async function resolveHarveyShipmentGate(
   admin: any,userId: string,orgId: string,
+  policy:{feature:string;flag:string}={feature:HARVEY_SHIPMENT_FEATURE,flag:HARVEY_SHIPMENT_FEATURE},
 ): Promise<HarveyShipmentGate> {
   if (!userId || !orgId) return {...DENIED};
   try {
@@ -51,13 +52,13 @@ export async function resolveHarveyShipmentGate(
     const [ent,flag] = await Promise.all([
       admin.rpc("get_entitlements",{p_org_id:orgId,p_user_id:userId}),
       admin.from("lit_feature_flags").select("global_kill,rollout")
-        .eq("key",HARVEY_SHIPMENT_FEATURE).maybeSingle(),
+        .eq("key",policy.flag).maybeSingle(),
     ]);
     if (ent.error || flag.error) return {...DENIED};
     const features = ent.data && typeof ent.data === "object"
       ? (ent.data as Record<string,unknown>).features : null;
     const entitled = Boolean(features && typeof features === "object" &&
-      (features as Record<string,unknown>)[HARVEY_SHIPMENT_FEATURE] === true);
+      (features as Record<string,unknown>)[policy.feature] === true);
     // Explicit 100% rollout required until per-org canary and rate controls land.
     const featureEnabled = flag.data?.global_kill === false &&
       Number(flag.data?.rollout) === 100;

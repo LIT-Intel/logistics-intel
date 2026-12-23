@@ -1,3 +1,7 @@
+import { parseIndustrySearch, executeIndustrySearch } from "./harvey_industry_search.ts";
+import { executeAdvancedResearch } from "./harvey_advanced_research.ts";
+import { planForwarderLookup } from "./harvey_forwarder_plan.ts";
+import { resolveScopedQuestion, looksLikeRefinement } from "./harvey_conversation.ts";
 import { executeForwarderDirectorySearch } from "./harvey_forwarder_search.ts";
 import { planGeneralResearch } from "./harvey_intent_planner.ts";
 import { selectCompanyTool, executeDirectoryCompanySearch } from "./harvey_company_tool.ts";
@@ -34,7 +38,25 @@ export async function executeHarveyResearchSearch(
   if (typeof question !== "string" || !question.trim() || question.length > 1500) {
     return { ok: false, error: "invalid_question", clarification: "Enter a research question of up to 1,500 characters." };
   }
-  const directory = await executeForwarderDirectorySearch(userClient, question);
+  const advanced=await executeAdvancedResearch(userClient,question,authorizeHistoricalPorts);
+  if(advanced)return advanced;
+  const industry=parseIndustrySearch(question,previousQuestion);
+  if(industry)return executeIndustrySearch(userClient,industry);
+  const scoped = resolveScopedQuestion(question, previousQuestion);
+  if (scoped?.directory) {
+    const result = await executeDirectoryCompanySearch(userClient,scoped.directory);
+    return result.ok ? {...result,effective_question:scoped.question} : result;
+  }
+  if (!scoped && looksLikeRefinement(question)) {
+    return {ok:false,error:"unsupported_refinement",clarification:"I can refine a supported search by exact U.S. state or result limit, or exclude freight forwarders from a supported provider search. Please restate the full question if you need other criteria."};
+  }
+  // The legacy keyword parser can match provider names while dropping
+  // unsupported predicates. Research must not execute a partial interpretation.
+  if (!scoped && planForwarderLookup(question).plan) {
+    return {ok:false,error:"unsupported_provider_scope",clarification:"I can search historical provider directory matches by provider, exact supported U.S. state, result limit and optional freight-forwarder exclusion. Try: Find 25 companies in Georgia using DSV; exclude freight forwarders. Other predicates require separate verified tools."};
+  }
+  const effectiveQuestion=scoped?.question ?? question;
+  const directory = await executeForwarderDirectorySearch(userClient, effectiveQuestion);
   if (!directory.ok && directory.error === "unsupported_forwarder_query") {
     const plan=await planGeneralResearch(question,previousQuestion);
     if(plan) {
@@ -84,6 +106,7 @@ export async function executeHarveyResearchSearch(
     version: "harvey_research_search_v1",
     mode: "historical_provider_directory",
     plan,
+    ...(scoped ? {effective_question:scoped.question} : {}),
     result_set_id: null, // A persisted server-side result set is NOT implemented.
     result_count: count,
     result_count_status: count === null ? "not_computed" : "exact",
