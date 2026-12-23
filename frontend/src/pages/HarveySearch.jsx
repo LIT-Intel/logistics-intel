@@ -33,7 +33,7 @@ function download(result) {
 function ResultRow({r,selected,onSelect}){
  const navigate=useNavigate();
  const [action,setAction]=useState(null),[saved,setSaved]=useState(false),[confirmSave,setConfirmSave]=useState(false);
- const key=typeof r.source_company_key==="string" && /^company\\/[a-z0-9][a-z0-9-]{1,119}$/.test(r.source_company_key)?r.source_company_key:null;
+ const key=typeof r.source_company_key==="string" && new RegExp("^company/[a-z0-9][a-z0-9-]{1,119}$").test(r.source_company_key)?r.source_company_key:null;
  async function openProfile(){
   if(!key||action)return;setAction("open");
   try{const res=await unlockCompany({source_company_key:key,company_id:null,company_name:r.company_name||null});if(!res?.ok)throw new Error(res?.message||"Profile unlock unavailable");navigate("/app/companies/"+encodeURIComponent(key));}
