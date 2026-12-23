@@ -25,6 +25,7 @@ const Search = lazy(() => import("@/pages/Search"));
 // ExplorerShell with both Company Search + Pulse Explorer tabs. Mounted
 // at /app/search (which used to mount Search.tsx directly).
 const IntelligenceExplorer = lazy(() => import("@/pages/IntelligenceExplorer"));
+const HarveySearch = lazy(() => import("@/pages/HarveySearch"));
 const SearchTrends = lazy(() => import("@/pages/search/Trends"));
 const CompanyDetailModal = lazy(() => import("@/components/search/CompanyDetailModal"));
 const Companies = lazy(() => import("@/pages/companies/index"));
@@ -403,6 +404,10 @@ export default function App() {
             </RequireAuth>
           }
         />
+
+        <Route path="/app/harvey" element={
+          <RequireAuth><RequirePage page="search"><RequirePlan feature="pulse" featureName="Harvey AI Search" description="Research freight and company evidence with Harvey."><LITPage><HarveySearch /></LITPage></RequirePlan></RequirePage></RequireAuth>
+        } />
 
         {/* Legacy alias — preserves any bookmarks / inbound links to
             the old Search page. Same component mount as /app/search. */}
