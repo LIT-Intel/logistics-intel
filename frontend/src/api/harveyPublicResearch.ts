@@ -22,14 +22,20 @@ export async function researchPublicWeb(question:string):Promise<HarveyPublicRes
   const {data,error}=await supabase.functions.invoke("harvey-public-research",{
     body:{question:q},
   });
-  if(error||!data?.ok)throw new Error(data?.error==="public_research_not_enabled"
-    ? "Public research is not yet enabled for this workspace."
-    : "Brave research is currently unavailable. Your Pulse shipment results have not changed.");
+  if(error||!data?.ok){
+    const response=error?.context;
+    const body=response instanceof Response ? await response.json().catch(()=>null) : data;
+    const code=body?.error;
+    throw new Error(code==="public_research_not_enabled" ? "Public research is not yet enabled for this workspace."
+      : code==="public_research_not_entitled" ? "Your plan does not include public AI research."
+      : code==="public_research_rate_limited" ? "Public research limit reached. Try again later."
+      : "Brave research is currently unavailable. Your LIT results have not changed.");
+  }
   return data as HarveyPublicResearch;
 }
 
 export type HarveySearchResult = {
-  ok:boolean; mode?:string; effective_question?:string; returned?:number;
+  ok:boolean; mode?:string; effective_question?:string; returned?:number; request_id?:string;
   truncated?:boolean; clarification?:string; rows?:Record<string,unknown>[];
   summary?:{title?:string;explanation?:string;caveats?:string[]};
   evidence?:{dataset?:string;quality_status?:string;reporting_window?:unknown};
