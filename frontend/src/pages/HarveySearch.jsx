@@ -1,11 +1,14 @@
 import { useState, useRef, useMemo, lazy, Suspense } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Sparkles, ArrowUp, Globe, Database, List, LayoutGrid, Download, Loader2, ExternalLink, MapPin, RotateCcw } from 'lucide-react';
 import { searchHarvey, researchPublicWeb } from '@/api/harveyPublicResearch';
+import { unlockCompany } from '@/api/entitlements';
+import { saveCompanyToCommandCenter } from '@/lib/api';
+import { toast } from 'sonner';
 const ExploreMap = lazy(()=>import('@/features/pulse/explore/ExploreMap'));
 
 const examples=[
- 'Find 25 companies in Georgia',
+ 'Find 25 Electronics companies in Georgia',
  'Find 25 companies in Texas using Expeditors',
  'Find 25 companies historically importing from Germany through Los Angeles',
  'Show 10 dated BOLs for Fehrer from 2026-01-01 to 2026-12-01 exclusive',
@@ -28,12 +31,30 @@ function download(result) {
  const url=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='harvey-source-results.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function ResultRow({r,selected,onSelect}){
+ const navigate=useNavigate();
+ const [action,setAction]=useState(null),[saved,setSaved]=useState(false),[confirmSave,setConfirmSave]=useState(false);
+ const key=typeof r.source_company_key==="string" && /^company\\/[a-z0-9][a-z0-9-]{1,119}$/.test(r.source_company_key)?r.source_company_key:null;
+ async function openProfile(){
+  if(!key||action)return;setAction("open");
+  try{const res=await unlockCompany({source_company_key:key,company_id:null,company_name:r.company_name||null});if(!res?.ok)throw new Error(res?.message||"Profile unlock unavailable");navigate("/app/companies/"+encodeURIComponent(key));}
+  catch(e){toast.error(e?.message||"Unable to open company");}finally{setAction(null);}
+ }
+ async function save(){
+  if(!key||!r.company_name||action||saved)return;setAction("save");setConfirmSave(false);
+  try{const res=await saveCompanyToCommandCenter({shipper:{key,companyId:key,name:r.company_name,title:r.company_name,city:r.city,state:r.state},profile:null,stage:"prospect",source:"importyeti"});if(!res?.company?.id)throw new Error("Save was not confirmed. Open the profile first.");setSaved(true);toast.success("Saved to Command Center");}
+  catch(e){toast.error(e?.message||"Unable to save company");}finally{setAction(null);}
+ }
  return <div className={'p-3 rounded-lg border '+(selected?'border-blue-500 bg-blue-50':'border-slate-200 bg-white')}>
   <button type="button" className="text-left text-sm font-semibold text-slate-900 hover:text-blue-700 break-all" onClick={onSelect}>{label(r)}</button>
   <p className="text-xs text-slate-500 mt-1">{detail(r)}</p>
   {count(r)&&<p className="text-xs text-slate-700 mt-1">{count(r)}</p>}
   {r.bol_date&&<p className="text-xs text-slate-600 mt-1">BOL date: {r.bol_date}</p>}
   {(r.entry_port_quality||r.destination_port_quality)&&<p className="text-xs text-slate-500 mt-1">Arrival identity: {(r.entry_port_quality||r.destination_port_quality).replaceAll('_',' ')}</p>}
+  {key&&<div className="flex flex-wrap gap-2 mt-2">
+   <button type="button" onClick={openProfile} disabled={!!action} className="text-xs text-blue-700 border rounded px-2 py-1.5">{action==="open"?"Opening…":"Open profile (may use credit)"}</button>
+   {r.company_name&&<button type="button" disabled={!!action||saved} onClick={()=>setConfirmSave(true)} className="text-xs border rounded px-2 py-1.5">{saved?"Saved":action==="save"?"Saving…":"Save to Command Center"}</button>}
+   {confirmSave&&<div className="w-full text-xs bg-slate-50 rounded p-2">Save this account as a prospect? No outreach will be sent. <button onClick={save} className="font-semibold text-blue-700 ml-2">Confirm</button><button onClick={()=>setConfirmSave(false)} className="ml-2">Cancel</button></div>}
+  </div>}
   {isCompany(r)&&<Link className="inline-flex items-center gap-1 text-xs text-blue-700 mt-2" to={'/app/search?q='+encodeURIComponent(r.company_name||r.source_company_key.replace(/^company\//,''))}>Find in Explorer <ExternalLink size={12}/></Link>}
   {typeof r.website==='string'&&r.website.startsWith('https://')&&<a className="block text-xs mt-1 text-blue-700" href={r.website} target="_blank" rel="noreferrer">Company website</a>}
  </div>;
