@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { handlePreflight, json, requireUser } from "../_shared/auth.ts";
+import { reserveHarveyResearchQuota } from "../_shared/harvey_research_quota.ts";
 import { resolveHarveyShipmentGate } from "../_shared/harvey_shipment_gate.ts";
 import { normalizeBraveWeb, researchQuery } from "../_shared/harvey_brave_sources.ts";
 
@@ -44,8 +45,7 @@ Deno.serve(async(req:Request)=>{
     return json({ok:false,error:"public_research_not_entitled"},403);
   const apiKey=Deno.env.get("LIT_SEARCH_API");
   if(!apiKey)return json({ok:false,error:"research_provider_unavailable"},503);
-  const rate=await auth.admin.rpc("check_rate_limit",{p_user_id:auth.user.id,p_endpoint:"harvey-public-research",p_max_requests:10,p_window_minutes:60});
-  if(rate.error||rate.data!==true)return json({ok:false,error:"public_research_rate_limited"},429);
+  if(!(await reserveHarveyResearchQuota(auth.admin,auth.user.id,member.org_id,"web")))return json({ok:false,error:"public_research_rate_limited"},429);
   const params=new URLSearchParams({q:question,count:"6",search_lang:"en",country:"us"});
   let response:Response;
   try{
