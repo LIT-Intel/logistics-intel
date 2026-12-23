@@ -1,3 +1,4 @@
+import { executeAdvancedResearch } from "./harvey_advanced_research.ts";
 import { planForwarderLookup } from "./harvey_forwarder_plan.ts";
 import { resolveScopedQuestion, looksLikeRefinement } from "./harvey_conversation.ts";
 import { executeForwarderDirectorySearch } from "./harvey_forwarder_search.ts";
@@ -36,6 +37,8 @@ export async function executeHarveyResearchSearch(
   if (typeof question !== "string" || !question.trim() || question.length > 1500) {
     return { ok: false, error: "invalid_question", clarification: "Enter a research question of up to 1,500 characters." };
   }
+  const advanced=await executeAdvancedResearch(userClient,question,authorizeHistoricalPorts);
+  if(advanced)return advanced;
   const scoped = resolveScopedQuestion(question, previousQuestion);
   if (scoped?.directory) {
     const result = await executeDirectoryCompanySearch(userClient,scoped.directory);
