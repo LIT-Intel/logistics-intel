@@ -50,8 +50,10 @@ export async function searchHarvey(question:string, previousQuestion?:string):Pr
     // Edge Functions return a non-2xx status for an unsupported predicate.
     // Preserve the user-facing clarification, but never expose raw server errors.
     const response=error?.context;
-    if(response instanceof Response && response.status===422) {
+    if(response instanceof Response && [403,422,429].includes(response.status)) {
       const body=await response.json().catch(()=>null);
+      if(body?.error==="research_not_entitled")return {ok:false,clarification:"Harvey research requires a current plan with AI access."};
+      if(body?.error==="research_rate_limited")return {ok:false,clarification:"Research request limit reached. Try again later."};
       if(body && body.ok===false && typeof body.clarification==="string")
         return {ok:false,clarification:body.clarification};
     }
