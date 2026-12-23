@@ -35,6 +35,7 @@ export async function executeAdvancedResearch(client:any,question:string,authori
   const records=Array.isArray(data)?data:[];
   if(records.length>=501)return {ok:false,error:"scope_too_large",clarification:"This lane exceeds the verified bounded research scope. A complete ranking requires a server aggregate; no partial ranking was generated."};
   const aliases=await verifiedPortAliases(client,"importyeti",records.map((r:any)=>({code:r.entry_port_code,name:r.entry_port})));
+  if(records.length && !aliases.size)return {ok:false,error:"arrival_registry_unavailable",clarification:"Arrival-port registry validation could not be completed. No ranking was generated."};
   const grouped=new Map<string,{source_company_key:string;historical_recorded_shipments:number;origin_ports:Set<string>}>();
   for(const r of records){
     if(r.exit_port_country!==p.country||r.entry_port_code!==p.port||!aliases.has(p.port+"|"+String(r.entry_port??"").trim().toLowerCase()))continue;
