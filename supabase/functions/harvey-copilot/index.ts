@@ -8,6 +8,7 @@ import {
 } from "../_shared/harvey_copilot.ts";
 import { callLlm, resolveLlmModel } from "../_shared/llm.ts";
 import { executeForwarderDirectorySearch } from "../_shared/harvey_forwarder_search.ts";
+import { reserveHarveyResearchQuota } from "../_shared/harvey_research_quota.ts";
 import { executeHarveyResearchSearch } from "../_shared/harvey_research_search.ts";
 import { executeDatedShipmentEvidence } from "../_shared/harvey_dated_shipments.ts";
 import { resolveHarveyShipmentGate } from "../_shared/harvey_shipment_gate.ts";
@@ -445,6 +446,16 @@ Deno.serve(async (req: Request) => {
       result.ok ? 200 : result.error === "shipment_evidence_query_failed" ? 503 : 422);
   }
   if (body.action === "research_search") {
+    if(typeof body.question!=="string"||!body.question.trim()||body.question.length>1500)
+      return json({ok:false,error:"invalid_question",clarification:"Enter a research question of up to 1,500 characters.",request_id:rid},422);
+    const paid=await resolveHarveyShipmentGate(auth.admin,auth.user.id,orgId,{feature:"pulse_explorer_v1",flag:"harvey_contextual_copilot"});
+    const ent=await auth.admin.rpc("get_entitlements",{p_org_id:orgId,p_user_id:auth.user.id});
+    const cap=ent.data?.limits?.pulse_ai;
+    if(!paid.activeOrg||!paid.entitled||!paid.featureEnabled||ent.error||
+      !(cap===null&&ent.data?.plan==="enterprise"||typeof cap==="number"&&cap>0))
+      return json({ok:false,error:"research_not_entitled",request_id:rid},403);
+    if(!(await reserveHarveyResearchQuota(auth.admin,auth.user.id,orgId,"lit")))
+      return json({ok:false,error:"research_rate_limited",request_id:rid},429);
     const previousQuestion = Array.isArray(body.history) ? [...body.history].reverse().find(turn=>turn?.role==="user" && typeof turn.content==="string")?.content : undefined;
     const result = await executeHarveyResearchSearch(
       auth.userClient, body.question, previousQuestion?.slice(0,500),
