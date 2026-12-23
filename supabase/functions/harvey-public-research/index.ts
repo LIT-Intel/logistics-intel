@@ -34,7 +34,9 @@ Deno.serve(async(req:Request)=>{
   // The browser is not an authorization boundary. Require the existing
   // plan entitlement and persistent rate check before any paid request.
   const ent=await auth.admin.rpc("get_entitlements",{p_org_id:member.org_id,p_user_id:auth.user.id});
-  if(ent.error||ent.data?.features?.pulse_ai!==true)
+  const cap=ent.data?.limits?.pulse_ai;
+  const entitled=ent.data?.features?.pulse_explorer_v1===true && (cap===null&&ent.data?.plan==="enterprise" || typeof cap==="number"&&cap>0);
+  if(ent.error||!entitled)
     return json({ok:false,error:"public_research_not_entitled"},403);
   const apiKey=Deno.env.get("LIT_SEARCH_API");
   if(!apiKey)return json({ok:false,error:"research_provider_unavailable"},503);
