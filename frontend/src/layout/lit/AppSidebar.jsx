@@ -86,6 +86,7 @@ const AppSidebar = ({ sidebarOpen, setSidebarOpen }) => {
         // The Pulse tab still respects the per-feature plan gate
         // inside PulseExploreTab.
         { label: "Intelligence Explorer", href: "/app/search", icon: Search },
+        ...(canUsePulse ? [{label:"Harvey AI Search",href:"/app/harvey",icon:Bot}] : []),
       ],
     },
     // PLAN — organize your accounts & pipeline.

@@ -1,5 +1,5 @@
 import {planForwarderLookup,validateForwarderSearchPlan,type ForwarderSearchPlan} from "./harvey_forwarder_plan.ts";
-type Row={id:string;company_name:string|null;city:string|null;state:string|null;vertical:string|null;top_forwarders:any;updated_at:string|null};
+type Row={id:string;company_name:string|null;city:string|null;state:string|null;vertical:string|null;top_forwarders:any;updated_at:string|null;latitude?:number|null;longitude?:number|null;source_company_key?:string|null};
 function safeText(value:unknown):string|null{return typeof value==="string"&&value.trim()?value.trim():null}
 function isFreightCompany(vertical:string|null):boolean{
  const v=(vertical||"").toLowerCase();
@@ -14,7 +14,7 @@ export async function executeForwarderDirectorySearch(userClient:any,question:un
  const plan=validateForwarderSearchPlan(result.plan);
  if(!plan)return {ok:false,error:"invalid_query_plan"};
  let query=userClient.from("lit_company_directory")
-    .select("id,company_name,city,state,vertical,top_forwarders,updated_at")
+    .select("id,company_name,city,state,vertical,top_forwarders,updated_at,latitude,longitude,source_company_key")
     .contains("top_forwarders", JSON.stringify([{ name: plan.providerName }]))
     .order("company_name",{ascending:true});
  if(plan.state)query=query.eq("state",plan.state);
@@ -50,7 +50,7 @@ export async function executeForwarderDirectorySearch(userClient:any,question:un
   rows:matches.map(row=>({
     id:row.id,company_name:safeText(row.company_name),city:safeText(row.city),
     state:safeText(row.state),vertical:safeText(row.vertical),
-    source_updated_at:row.updated_at,
+    source_updated_at:row.updated_at,latitude:row.latitude??null,longitude:row.longitude??null,source_company_key:safeText(row.source_company_key),
     relationship:{
       provider_name:plan.providerName,
       provider_reported:true,scope:"company_history_unspecified",

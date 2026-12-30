@@ -42,6 +42,8 @@ Deno.test("bounded dated BOLs preserve null metrics and provenance",async()=>{
     {activeOrg:true,entitled:true,featureEnabled:true},today);
   assert(result.ok && result.returned===2 && result.truncated,"bounded page mismatch");
   assert(result.rows[0].reported_teu===null,"null TEU turned into zero");
+  assert(result.rows[0].destination_port===null && result.rows[0].reported_destination_location==="Savannah","unverified source location mislabeled as a port");
+  assert(result.rows[0].origin_port===null && result.rows[0].reported_origin_location==="Shanghai","unverified origin location mislabeled as a port");
   assert(events.includes("eq:ingest_source=snapshot"),"historical arrival-date rows were not excluded");
   assert(result.evidence.excluded_ingest_sources.includes("history"),"history exclusion not disclosed");
   assert(result.rows[0].ingest_source==="snapshot","missing source");

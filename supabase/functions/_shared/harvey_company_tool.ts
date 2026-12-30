@@ -53,6 +53,7 @@ export function selectCompanyTool(plan:ResearchPlan,question=""):DirectoryToolPl
 export type CompanyDirectoryRow={
  id:string;company_name:string|null;city:string|null;state:string|null;
  industry:string|null;company_type:string|null;website:string|null;source:string|null;
+ latitude?:number|null;longitude?:number|null;source_company_key?:string|null;
 };
 const clean=(s:unknown,max=200)=>typeof s==="string"?s.trim().slice(0,max):null;
 function verifiedWebsite(value:unknown):string|null {
@@ -65,7 +66,7 @@ export async function executeDirectoryCompanySearch(userClient:any,plan:Director
   const term=plan.company?.replace(/[%_\\]/g,"").trim() ?? null;
   if(plan.company && (!term || !/[a-z0-9]/i.test(term)))return {ok:false,error:"invalid_company_filter"};
   let q=userClient.from("lit_company_directory")
-    .select("id,company_name,city,state,industry,company_type,website,source")
+    .select("id,company_name,city,state,industry,company_type,website,source,latitude,longitude,source_company_key")
     .eq("is_active",true).order("company_name",{ascending:true});
   if(term)q=q.ilike("company_name","%"+term+"%");
   if(plan.state)q=q.ilike("state",plan.state);
@@ -76,7 +77,7 @@ export async function executeDirectoryCompanySearch(userClient:any,plan:Director
     id:row.id,company_name:clean(row.company_name),city:clean(row.city,120),
     state:clean(row.state,100),industry:clean(row.industry,120),
     company_type:clean(row.company_type,120),website:verifiedWebsite(row.website),
-    source:clean(row.source,100),
+    source:clean(row.source,100),latitude:row.latitude??null,longitude:row.longitude??null,source_company_key:clean(row.source_company_key,120),
   }));
   return {
     ok:true,version:"harvey_company_discovery_v1",mode:"directory_company_search",

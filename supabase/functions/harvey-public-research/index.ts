@@ -1,5 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { handlePreflight, json, requireUser } from "../_shared/auth.ts";
+import { reserveHarveyResearchQuota } from "../_shared/harvey_research_quota.ts";
+import { resolveHarveyShipmentGate } from "../_shared/harvey_shipment_gate.ts";
 import { normalizeBraveWeb, researchQuery } from "../_shared/harvey_brave_sources.ts";
 
 /**
@@ -31,8 +33,19 @@ Deno.serve(async(req:Request)=>{
   const question=researchQuery((input as {question?:unknown}|null)?.question);
   if(!question)return json({ok:false,error:"invalid_question"},400);
 
+  // The browser is not an authorization boundary. Require the existing
+  // plan entitlement and persistent rate check before any paid request.
+  const gate=await resolveHarveyShipmentGate(auth.admin,auth.user.id,member.org_id,{feature:"pulse_explorer_v1",flag:"harvey_brave_research_v1"});
+  if(!gate.activeOrg||!gate.entitled||!gate.featureEnabled)
+    return json({ok:false,error:"public_research_not_entitled"},403);
+  const ent=await auth.admin.rpc("get_entitlements",{p_org_id:member.org_id,p_user_id:auth.user.id});
+  const cap=ent.data?.limits?.pulse_ai;
+  const entitled=ent.data?.features?.pulse_explorer_v1===true && (cap===null&&ent.data?.plan==="enterprise" || typeof cap==="number"&&cap>0);
+  if(ent.error||!entitled)
+    return json({ok:false,error:"public_research_not_entitled"},403);
   const apiKey=Deno.env.get("LIT_SEARCH_API");
   if(!apiKey)return json({ok:false,error:"research_provider_unavailable"},503);
+  if(!(await reserveHarveyResearchQuota(auth.admin,auth.user.id,member.org_id,"web")))return json({ok:false,error:"public_research_rate_limited"},429);
   const params=new URLSearchParams({q:question,count:"6",search_lang:"en",country:"us"});
   let response:Response;
   try{

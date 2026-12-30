@@ -60,7 +60,7 @@ export default function AppLayout({ children }) {
     if (/^\/app\/companies\/[^/]+/.test(p)) return "company-profile";
     if (/^\/app\/companies/.test(p)) return "saved-companies";
     if (/^\/app\/campaigns/.test(p)) return "campaigns";
-    if (/^\/app\/search/.test(p)) return "search";
+    if (/^\/app\/(?:search|harvey)(?:\/|$)/.test(p)) return "search";
     if (/^\/app\/contacts/.test(p)) return "contacts";
     if (/^\/app\/billing/.test(p)) return "billing";
     if (/^\/app\/settings/.test(p)) return "settings";
