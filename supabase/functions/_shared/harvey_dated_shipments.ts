@@ -52,20 +52,27 @@ export async function executeDatedShipmentEvidence(
     r.company_id === input.companyKey && r.ingest_source === "snapshot" && typeof r.id === "string" &&
     typeof r.bol_date === "string" &&
     r.bol_date.slice(0,10) >= input.from && r.bol_date.slice(0,10) < input.toExclusive
-  ).map(r => ({
+  ).map(r => {
+    const destinationVerified=verifiedAliases.has(String(r.destination_port_code ?? "").trim().toUpperCase()+"|"+String(r.destination_port ?? "").trim().toLowerCase());
+    return {
     source_record_id:safe(r.id,80), bol_number:safe(r.bol_number,120),
-    bol_date:safe(r.bol_date,40),origin_port:safe(r.origin_port),
-    destination_port:safe(r.destination_port),
+    bol_date:safe(r.bol_date,40),
+    // Snapshot source stores many address localities in the legacy port columns.
+    // Preserve source text without treating a consignee city as a seaport.
+    origin_port:null,
+    destination_port:destinationVerified?safe(r.destination_port):null,
+    reported_origin_location:safe(r.origin_port),
+    reported_destination_location:safe(r.destination_port),
     reported_teu:classifyTeu(r.teu).value,
     teu_quality:classifyTeu(r.teu).status,
     transport_mode:safe(r.transport_mode,40),
     transport_mode_quality:classifyMode(r.transport_mode).status,
-    origin_port_quality:classifyPort(r.origin_port).reason,
-    destination_port_code:safe(r.destination_port_code,16),
-    destination_port_quality:verifiedAliases.has(String(r.destination_port_code ?? "").toUpperCase()+"|"+String(r.destination_port ?? "").trim().toLowerCase())
-      ? "verified_registry_code" : classifyPort(r.destination_port,r.destination_port_code).reason ?? "code_not_verified_in_registry",
+    origin_port_quality:r.origin_port?"source_location_not_verified_as_port":"missing_port",
+    destination_port_code:destinationVerified?safe(r.destination_port_code,16):null,
+    destination_port_quality:destinationVerified?"verified_registry_code":(classifyPort(r.destination_port,r.destination_port_code).reason==="missing_port"?"missing_port":"source_location_not_verified_as_port"),
     ingest_source:safe(r.ingest_source,100),
-  }));
+    };
+  });
   return {
     ok:true,version:"harvey_dated_shipment_evidence_v1",mode:"dated_bol_evidence",
     executed_tool:"dated_shipment_evidence",read_only:true,crm_actions_executed:false,
@@ -77,8 +84,8 @@ export async function executeDatedShipmentEvidence(
       caveats:["BOL date is the source event date, not necessarily delivery or arrival date.",
       "Reported TEU is retained per source row only; null is unknown, not zero.",
       "No overall shipment count or TEU ranking is inferred from a limited page.",
-      "Transport mode and port fields are shown only when present in the source.",
-      "Port labels without validated codes are unverified; countries are not ports."]
+      "Transport mode is shown only when present in the source.",
+      "Legacy snapshot port columns may contain address localities. Unverified location text is shown separately; a historical company lane cannot establish an individual BOL port."]
     },
     evidence:{dataset:"lit_unified_shipments",source_date_field:"bol_date",
       period_start:input.from,period_end_exclusive:input.toExclusive,
