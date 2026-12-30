@@ -38,7 +38,7 @@ export async function executeHarveyResearchSearch(
   if (typeof question !== "string" || !question.trim() || question.length > 1500) {
     return { ok: false, error: "invalid_question", clarification: "Enter a research question of up to 1,500 characters." };
   }
-  const advanced=await executeAdvancedResearch(userClient,question,authorizeHistoricalPorts);
+  const advanced=await executeAdvancedResearch(userClient,question,authorizeHistoricalPorts,previousQuestion);
   if(advanced)return advanced;
   const industry=parseIndustrySearch(question,previousQuestion);
   if(industry)return executeIndustrySearch(userClient,industry);
