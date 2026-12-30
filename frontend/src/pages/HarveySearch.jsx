@@ -16,7 +16,7 @@ const examples=[
 const isCompany = r => !!(r.company_name || r.source_company_key);
 const label = r => r.company_name || r.source_company_key || r.bol_number || r.source_record_id || [r.exit_port,r.entry_port].filter(Boolean).join(' → ') || 'Source record';
 const location = r => [r.city,r.state].filter(Boolean).join(', ');
-const detail = r => r.exit_port_country ? [r.exit_port_country, r.entry_port_code || r.entry_port].filter(Boolean).join(' → ') : (location(r)||[r.origin_port,r.destination_port].filter(Boolean).join(' → ')||r.industry||r.vertical||'');
+const detail = r => (r.reported_origin_location || r.reported_destination_location) ? ('Source locations: '+[r.reported_origin_location,r.reported_destination_location].filter(Boolean).join(' → ')) : r.exit_port_country ? [r.exit_port_country, r.entry_port_code || r.entry_port].filter(Boolean).join(' → ') : (location(r)||[r.origin_port,r.destination_port].filter(Boolean).join(' → ')||r.industry||r.vertical||'');
 const count = r => r.historical_recorded_shipments == null ? null : Number(r.historical_recorded_shipments).toLocaleString()+' historical recorded shipments';
 const safeCoord = r => r.latitude!=null && r.longitude!=null && r.latitude!=='' && r.longitude!=='' && Number.isFinite(Number(r.latitude)) && Number.isFinite(Number(r.longitude)) && Math.abs(Number(r.latitude))<=90 && Math.abs(Number(r.longitude))<=180 && !(Number(r.latitude)===0&&Number(r.longitude)===0);
 function csvCell(value) {
