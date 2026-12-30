@@ -14,6 +14,19 @@ export function parseHistoricalLane(q:string):LanePlan|null {
   if(!country||limit<1||limit>50)return null;
   return {country,port:PORTS[m[3].toLowerCase()],limit};
 }
+export function resolveHistoricalLaneQuestion(question:string,previousQuestion?:string):string|null {
+  if(parseHistoricalLane(question))return clean(question);
+  const previous=previousQuestion?parseHistoricalLane(previousQuestion):null;
+  if(!previous)return null;
+  const q=clean(question);
+  const portMatch=q.match(/^(?:what about|switch to|through|change (?:the )?port to) (?:the port of )?(los angeles|long beach|charleston|savannah|houston|newark|new york)$/i);
+  const limitMatch=q.match(/^(?:show|list|only|just|limit to) (\d{1,2})(?: companies| results)?(?: instead)?$/i);
+  if(!portMatch&&!limitMatch)return null;
+  const port=portMatch?portMatch[1].toLowerCase():Object.keys(PORTS).find(n=>PORTS[n]===previous.port);
+  const limit=limitMatch?Number(limitMatch[1]):previous.limit;
+  if(!port||limit<1||limit>50)return null;
+  return `Find ${limit} companies historically importing from ${previous.country} through ${port}`;
+}
 export function parseDatedCompany(q:string,today=new Date()){
   const m=clean(q).match(/^(?:show|list|find) (?:(\d{1,2}) )?(?:dated )?(?:bols|shipment records) for ((?:company\/)?[a-z0-9][a-z0-9 .&'-]{1,119}) from (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2}) exclusive$/i);
   if(!m)return null;
@@ -25,12 +38,13 @@ export function parseHistoricalCompanyKey(question:string){
   const m=clean(question).match(/^(?:show|list|find) (?:historical|recorded) (?:ocean )?(?:ports|port pairs) for company\/([a-z0-9][a-z0-9-]{1,119})$/i);
   return m?{tool:"historical_company_port_lanes" as const,company_key:m[1].toLowerCase(),limit:50}:null;
 }
-export async function executeAdvancedResearch(client:any,question:string,authorize?:()=>Promise<boolean>){
-  const lane=parseHistoricalLane(question),dated=parseDatedCompany(question),companyPorts=parseHistoricalCompanyKey(question);
+export async function executeAdvancedResearch(client:any,question:string,authorize?:()=>Promise<boolean>,previousQuestion?:string){
+  const effectiveQuestion=resolveHistoricalLaneQuestion(question,previousQuestion);
+  const lane=effectiveQuestion?parseHistoricalLane(effectiveQuestion):null,dated=parseDatedCompany(question),companyPorts=parseHistoricalCompanyKey(question);
   if(!lane&&!dated&&!companyPorts)return null;
   if(!authorize||!(await authorize().catch(()=>false)))return {ok:false,error:"shipment_evidence_not_authorized",clarification:"This verified shipment research tool is not enabled for your workspace."};
-  if(dated)return executeDatedShipmentEvidence(client,dated,{activeOrg:true,entitled:true,featureEnabled:true});
-  if(companyPorts)return executeHistoricalPortTool(client,companyPorts);
+  if(dated)return {...await executeDatedShipmentEvidence(client,dated,{activeOrg:true,entitled:true,featureEnabled:true}),effective_question:clean(question)};
+  if(companyPorts)return {...await executeHistoricalPortTool(client,companyPorts),effective_question:clean(question)};
   const p=lane!;
   if(!(await verifiedPortCodes(client,[p.port])).has(p.port))return {ok:false,error:"arrival_registry_unavailable",clarification:"The selected port is not registry-enabled in this environment. No ranking was generated."};
   // A full bounded set of source port pairs is required before aggregation.
@@ -59,7 +73,7 @@ export async function executeAdvancedResearch(client:any,question:string,authori
   // by guessed company name, or label slug text a verified company name.
   const all=[...grouped.values()].sort((a,b)=>b.historical_recorded_shipments-a.historical_recorded_shipments||a.source_company_key.localeCompare(b.source_company_key));
   const rows=all.slice(0,p.limit).map(r=>({...r,origin_ports:[...r.origin_ports].sort(),entry_port_code:p.port,exit_port_country:p.country}));
-  return {ok:true,version:"harvey_historical_lane_v1",mode:"historical_lane_market",plan:p,
+  return {ok:true,version:"harvey_historical_lane_v1",mode:"historical_lane_market",plan:p,effective_question:effectiveQuestion,
     returned:rows.length,result_count:all.length,result_count_status:"exact_within_verified_source_scope",truncated:all.length>p.limit,rows,
     summary:{title:"Historical verified port-pair matches",explanation:"Matched "+all.length+" distinct source company keys across verified historical port-pair records. Ranked by source-reported historical shipment count, not TEU or a dated period.",
       caveats:["Only registry-matching source arrival aliases were included.","Company keys are source identities, not verified legal names or headquarters.","These aggregates have no independently verified reporting window. No claim is made about current shipments or an incumbent forwarder."]},
