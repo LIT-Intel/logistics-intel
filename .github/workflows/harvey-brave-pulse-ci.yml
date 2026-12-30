@@ -78,7 +78,7 @@ jobs:
         working-directory: frontend
         run: npx vitest run src/lib/harvey/evals/harvey_v3_scenarios.test.ts src/lib/harvey/formatResearchRows.test.ts
       - name: Verify offline evaluation scorer
-        run: node --test scripts/harvey/score-evals.test.mjs
+        run: node --test scripts/harvey/score-evals.test.mjs scripts/harvey/capture-staging-evals.test.mjs
       - name: Build guarded Pulse integration
         working-directory: frontend
         run: npm run build
