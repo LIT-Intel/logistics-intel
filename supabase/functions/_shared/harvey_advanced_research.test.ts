@@ -1,4 +1,4 @@
-import {parseHistoricalLane,parseDatedCompany,executeAdvancedResearch} from "./harvey_advanced_research.ts";
+import {parseHistoricalLane,parseDatedCompany,parseHistoricalCompanyKey,executeAdvancedResearch} from "./harvey_advanced_research.ts";
 const assert=(x:unknown,m:string)=>{if(!x)throw new Error(m)};
 const question="Find 25 companies historically importing from Germany through Los Angeles";
 const row=(company_id:string,shipments:number|null,entry_port="Los Angeles, Ca")=>({company_id,exit_port:"Bremerhaven",exit_port_country:"Germany",entry_port,entry_port_code:"USLAX",shipments});
@@ -13,7 +13,12 @@ function db(records:unknown[],registry=true){
 }
 Deno.test("advanced parser never drops unknown date, mode or ranking predicates",()=>{
  assert(parseHistoricalLane(question)?.port==="USLAX","canonical code");
- for(const q of [question+" last 12 months",question+" ranked by TEU",question+" exclude forwarders",question.replace("Los Angeles","Charleston")])assert(!parseHistoricalLane(q),q);
+ for(const q of [question+" last 12 months",question+" ranked by TEU",question+" exclude forwarders",question.replace("Los Angeles","New York/Newark Area")])assert(!parseHistoricalLane(q),q);
+ assert(parseHistoricalCompanyKey("Show historical ports for company/bedrosians-tile-stone")?.company_key==="bedrosians-tile-stone","explicit port company key");
+ assert(!parseHistoricalCompanyKey("Show historical ports for company/../../other"),"invalid source key");
+ assert(parseHistoricalLane("Which companies historically imported from Germany through Charleston?")?.port==="USCHS","Charleston");
+ assert(parseHistoricalLane("Find 25 companies historically importing from China through Savannah")?.port==="USSAV","Savannah");
+ assert(parseDatedCompany("Show 10 BOLs for company/bedrosians-tile-stone from 2025-01-01 to 2025-12-01 exclusive")?.companyKey==="bedrosians-tile-stone","explicit source identity");
  assert(parseDatedCompany("Show 10 dated BOLs for Fehrer from 2025-01-01 to 2025-12-01 exclusive")?.companyKey==="fehrer","date scope");
  assert(!parseDatedCompany("Show 10 dated BOLs for Fehrer from 2025-02-30 to 2025-12-01 exclusive"),"invalid date");
 });
