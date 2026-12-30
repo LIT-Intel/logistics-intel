@@ -1,4 +1,5 @@
 import {supabase} from "@/lib/supabase";
+import {formatHarveyResearchRows} from "@/lib/harvey/formatResearchRows";
 
 export type HarveyWebSource = {
   title:string;
@@ -67,20 +68,8 @@ export async function searchHarvey(question:string, previousQuestion?:string):Pr
 export async function interpretHarveyQuestion(question:string, previousQuestion?:string):Promise<string> {
   const data=await searchHarvey(question,previousQuestion);
   if(!data.ok) return data.clarification || "I can interpret that request, but a verified data tool is not available yet.";
-  const portLines=data.mode==="historical_company_port_lanes" && Array.isArray(data.rows)
-    ? data.rows.slice(0,20).map((r:Record<string,unknown>,i:number)=>
-      (i+1)+". "+String(r.exit_port||"Unknown origin")+" → "+String(r.entry_port||"Unknown entry")+
-      " · "+(r.historical_recorded_shipments==null?"count unavailable":Number(r.historical_recorded_shipments).toLocaleString()+" historical recorded shipments"))
-    : [];
   const text=[data.summary?.explanation,
-    ...portLines,
-    ...(data.mode!=="historical_company_port_lanes" && Array.isArray(data.rows)?data.rows.slice(0,15).map((r:Record<string,unknown>,i:number)=>{
-      const name=String(r.company_name||"Unnamed company").slice(0,120).replace(/[\\[\\]]/g,"");
-      const location=[r.city,r.state].filter(Boolean).join(", ");
-      const url=typeof r.website==="string" && r.website.startsWith("https://") ? r.website : null;
-      return (i+1)+". "+(url?"["+name+"]("+url+")":name)+" — "+location+
-        (r.source?" (directory source: "+String(r.source).slice(0,60)+")":"");
-    }):[]),
+    ...formatHarveyResearchRows(data.mode,data.rows),
     ...(data.summary?.caveats??[]).slice(0,2).map((x:string)=>"Coverage: "+x),
     ...(data.suggestions??[]).slice(0,2).map((x:string)=>"Next: "+x),
   ].filter(Boolean).join("\n\n");
