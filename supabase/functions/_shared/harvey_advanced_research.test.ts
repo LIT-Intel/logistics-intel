@@ -1,4 +1,4 @@
-import {parseHistoricalLane,parseDatedCompany,parseHistoricalCompanyKey,executeAdvancedResearch} from "./harvey_advanced_research.ts";
+import {parseHistoricalLane,parseDatedCompany,parseHistoricalCompanyKey,resolveHistoricalLaneQuestion,executeAdvancedResearch} from "./harvey_advanced_research.ts";
 const assert=(x:unknown,m:string)=>{if(!x)throw new Error(m)};
 const question="Find 25 companies historically importing from Germany through Los Angeles";
 const row=(company_id:string,shipments:number|null,entry_port="Los Angeles, Ca")=>({company_id,exit_port:"Bremerhaven",exit_port_country:"Germany",entry_port,entry_port_code:"USLAX",shipments});
@@ -38,4 +38,13 @@ Deno.test("advanced lane refuses truncation, missing counts, failed registry",as
   const {client}=db(records,registry);const r=await executeAdvancedResearch(client,question,async()=>true);
   assert(r?.ok===false,"withheld");
  }
+});
+
+Deno.test("historical lane conversation preserves the country and exact scope",()=>{
+ const a=resolveHistoricalLaneQuestion("What about Savannah?",question);
+ assert(a!==null&&parseHistoricalLane(a)?.country==="Germany"&&parseHistoricalLane(a)?.port==="USSAV","port refinement lost scope");
+ const b=resolveHistoricalLaneQuestion("Show 10 instead",a!);
+ assert(b!==null&&parseHistoricalLane(b)?.limit===10&&parseHistoricalLane(b)?.port==="USSAV","limit refinement lost port");
+ assert(!resolveHistoricalLaneQuestion("Only 10 by TEU",a!),"unsupported ranking accepted");
+ assert(!resolveHistoricalLaneQuestion("What about Savannah?","Find companies in Texas"),"unrelated followup accepted");
 });
