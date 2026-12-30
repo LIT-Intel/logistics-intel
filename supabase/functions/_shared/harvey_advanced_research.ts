@@ -1,30 +1,38 @@
 import { validateDatedShipmentRequest, executeDatedShipmentEvidence } from "./harvey_dated_shipments.ts";
-import { verifiedPortAliases } from "./harvey_source_quality.ts";
+import { verifiedPortAliases, verifiedPortCodes } from "./harvey_source_quality.ts";
+import { executeHistoricalPortTool } from "./harvey_historical_port_tool.ts";
 
-const PORTS: Record<string,string> = {"los angeles":"USLAX","long beach":"USLGB"};
+// Only ports with reviewed provider aliases and UN/LOCODE identities. The runtime registry still gates every result.
+const PORTS: Record<string,string> = {"los angeles":"USLAX","long beach":"USLGB","charleston":"USCHS","savannah":"USSAV","houston":"USHOU","newark":"USEWR","new york":"USNYC"};
 const COUNTRIES = ["China","Germany","Italy","Japan","South Korea","Vietnam","Taiwan","Thailand","Singapore","Malaysia","India","Brazil","Spain","France","United Kingdom","Netherlands","Portugal","Belgium"];
 type LanePlan={country:string;port:string;limit:number};
 const clean=(q:string)=>q.trim().replace(/[?.!]$/,"").replace(/\s+/g," ");
 export function parseHistoricalLane(q:string):LanePlan|null {
-  const m=clean(q).match(/^(?:find|show|list) (?:(\d{1,2}) )?companies historically importing from ([a-z ]+) through (?:the port of )?(los angeles|long beach)$/i);
+  const m=clean(q).match(/^(?:find|show|list|which|what) (?:(\d{1,2}) )?companies historically import(?:ing|ed)? from ([a-z ]+) through (?:the port of )?(los angeles|long beach|charleston|savannah|houston|newark|new york)$/i);
   if(!m)return null;
   const country=COUNTRIES.find(c=>c.toLowerCase()===m[2].toLowerCase()),limit=m[1]?Number(m[1]):25;
   if(!country||limit<1||limit>50)return null;
   return {country,port:PORTS[m[3].toLowerCase()],limit};
 }
 export function parseDatedCompany(q:string,today=new Date()){
-  const m=clean(q).match(/^(?:show|list|find) (?:(\d{1,2}) )?(?:dated )?(?:bols|shipment records) for ([a-z0-9][a-z0-9 .&'-]{1,99}) from (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2}) exclusive$/i);
+  const m=clean(q).match(/^(?:show|list|find) (?:(\d{1,2}) )?(?:dated )?(?:bols|shipment records) for ((?:company\/)?[a-z0-9][a-z0-9 .&'-]{1,119}) from (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2}) exclusive$/i);
   if(!m)return null;
-  const companyKey=m[2].toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+  const companyKey=m[2].toLowerCase().replace(/^company\//,"").replace(/&/g," and ").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
   const input={companyKey,from:m[3],toExclusive:m[4],limit:m[1]?Number(m[1]):25};
   return validateDatedShipmentRequest(input,today)?input:null;
 }
+export function parseHistoricalCompanyKey(question:string){
+  const m=clean(question).match(/^(?:show|list|find) (?:historical|recorded) (?:ocean )?(?:ports|port pairs) for company\/([a-z0-9][a-z0-9-]{1,119})$/i);
+  return m?{tool:"historical_company_port_lanes" as const,company_key:m[1].toLowerCase(),limit:50}:null;
+}
 export async function executeAdvancedResearch(client:any,question:string,authorize?:()=>Promise<boolean>){
-  const lane=parseHistoricalLane(question),dated=parseDatedCompany(question);
-  if(!lane&&!dated)return null;
+  const lane=parseHistoricalLane(question),dated=parseDatedCompany(question),companyPorts=parseHistoricalCompanyKey(question);
+  if(!lane&&!dated&&!companyPorts)return null;
   if(!authorize||!(await authorize().catch(()=>false)))return {ok:false,error:"shipment_evidence_not_authorized",clarification:"This verified shipment research tool is not enabled for your workspace."};
   if(dated)return executeDatedShipmentEvidence(client,dated,{activeOrg:true,entitled:true,featureEnabled:true});
+  if(companyPorts)return executeHistoricalPortTool(client,companyPorts);
   const p=lane!;
+  if(!(await verifiedPortCodes(client,[p.port])).has(p.port))return {ok:false,error:"arrival_registry_unavailable",clarification:"The selected port is not registry-enabled in this environment. No ranking was generated."};
   // A full bounded set of source port pairs is required before aggregation.
   // The 501st record is a truncation sentinel; never rank a truncated sample.
   const {data,error}=await client.from("lit_company_port_lanes")
