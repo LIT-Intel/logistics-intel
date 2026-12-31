@@ -1,0 +1,26 @@
+name: Air pilot frontend verification
+on:
+  push:
+    branches: ['feature/air-evidence-pilot']
+    paths: ['frontend/**', '.github/workflows/air-pilot-build.yml']
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+        env:
+          VITE_AIR_PILOT: 'true'
+          NODE_OPTIONS: --max-old-space-size=6144
