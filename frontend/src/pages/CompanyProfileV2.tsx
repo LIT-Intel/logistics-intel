@@ -1,3 +1,4 @@
+import AirEvidence from '@/components/air/AirEvidence';
 /**
  * Phase 3.4 — Canonical Company Profile container.
  *
@@ -2829,6 +2830,7 @@ function ProfilePanel({ rawId }: { rawId: string }) {
       {/* Body */}
       <div className="flex flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
         <div className="min-w-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4 sm:py-4 md:px-6">
+          {tab === "overview" && !isDirectoryOnly && !isMxCompany && companyName !== "Company" && <AirEvidence company={companyName} />}
           {/* Company Profile v2 — Overview / Trade Lanes / Lane History.
               One shipment-archive fetch (lit_unified_shipments, ImportYeti
               snapshot fallback); every number reconciles against BOL rows
