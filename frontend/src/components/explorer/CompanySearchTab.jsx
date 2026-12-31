@@ -1,3 +1,4 @@
+import AirEvidence from '@/components/air/AirEvidence';
 // CompanySearchTab — the Company Search tab inside Intelligence Explorer.
 //
 // Day-5 PRD pivot: this is the "name lookup" mode of the unified
@@ -1496,6 +1497,7 @@ export default function CompanySearchTab() {
             <span className="sm:hidden">{searching ? '…' : 'Go'}</span>
           </button>
         </form>
+        <AirEvidence />
 
         {/* Search-type toggle — auto-set from the query (name → Companies;
             location/industry → Market), click to override. Both render in this
